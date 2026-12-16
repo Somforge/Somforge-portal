@@ -1113,24 +1113,6 @@ async function loadDashboard() {
         document.getElementById("topStudentYear").textContent =
             profile.year_level || "Academic year not assigned";
 
-        const isClinicalStudent = ["Year 4", "Year 5", "Year 6"].includes(profile.year_level);
-        if (isClinicalStudent) {
-            document.querySelectorAll('a[href="account.html#subscription"],a[href="account.html#payment"]').forEach(link => {
-                const li = link.closest("li");
-                if (li) li.hidden = true;
-            });
-            const nav = document.querySelector(".nav-links");
-            const clinicalItem = document.createElement("li");
-            clinicalItem.innerHTML = '<a href="clinical.html"><span class="nav-icon">▤</span>Clinical Library</a>';
-            nav.insertBefore(clinicalItem, nav.querySelector(".course-nav-item")?.nextSibling || null);
-            document.getElementById("subscriptionStatus").textContent = "Included";
-            document.getElementById("subscriptionStatus").className = "overview-value status-pill active";
-            document.getElementById("subscriptionDetail").textContent = "Clinical learning access";
-            const siteText = profile.clinical_site ? " · " + profile.clinical_site : "";
-            accessMessage.textContent = "Your clinical learning access is available" + siteText + ". Open the Clinical Library to view resources for your year and site.";
-            return;
-        }
-
         const approved = profile.account_status === "approved";
         const accountStatus = profile.account_status || "pending";
 
@@ -1153,6 +1135,24 @@ async function loadDashboard() {
                 ? "Your registration was not approved. Please contact the SOMFORGE administrator for assistance."
                 : "Your account is awaiting administrator approval. Please check again after the administrator has approved it.";
 
+            return;
+        }
+
+        const isClinicalStudent = ["Year 4", "Year 5", "Year 6"].includes(profile.year_level);
+        if (isClinicalStudent) {
+            document.querySelectorAll('a[href="account.html#subscription"],a[href="account.html#payment"]').forEach(link => {
+                const li = link.closest("li");
+                if (li) li.hidden = true;
+            });
+            const nav = document.querySelector(".nav-links");
+            const clinicalItem = document.createElement("li");
+            clinicalItem.innerHTML = '<a href="clinical.html"><span class="nav-icon">▤</span>Clinical Library</a>';
+            nav.insertBefore(clinicalItem, nav.querySelector(".course-nav-item")?.nextSibling || null);
+            document.getElementById("subscriptionStatus").textContent = "Included";
+            document.getElementById("subscriptionStatus").className = "overview-value status-pill active";
+            document.getElementById("subscriptionDetail").textContent = "Clinical learning access";
+            const siteText = profile.clinical_site ? " · " + profile.clinical_site : "";
+            accessMessage.textContent = "Your clinical learning access is available" + siteText + ". Open the Clinical Library to view resources for your year and site.";
             return;
         }
 
