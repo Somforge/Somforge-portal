@@ -1260,11 +1260,11 @@ async function loadCourseNavigation(){
  try{
   const {data:{user},error:userError}=await supabaseClient.auth.getUser();
   if(userError||!user){list.innerHTML='<li><span class="course-nav-loading">Sign in to view courses</span></li>';return;}
-  const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("year_level,account_status").eq("id",user.id).single();
+  const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("year_level,account_status,clinical_site").eq("id",user.id).single();
   if(profileError||!profile||profile.account_status!=="approved"||!profile.year_level){
    list.innerHTML='<li><span class="course-nav-loading">Courses unavailable</span></li>';return;
   }
-  const {data:subs,error:subError}=await supabaseClient.from("subscriptions").select("status,start_date,end_date").eq("student_id",user.id).order("end_date",{ascending:false});
+  if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){list.innerHTML='<li><a href="clinical.html">Open Clinical Library</a></li>';item.hidden=true;return;}\n  const {data:subs,error:subError}=await supabaseClient.from("subscriptions").select("status,start_date,end_date").eq("student_id",user.id).order("end_date",{ascending:false});
   if(subError)throw subError;
   const now=new Date();
   const active=(subs||[]).some(s=>s.status==="active"&&s.start_date&&s.end_date&&new Date(s.start_date)<=now&&new Date(s.end_date)>now);
