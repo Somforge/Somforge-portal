@@ -4,7 +4,7 @@
 </style></head><body><header class="top"><div class="brand">SOM<span>FORGE</span></div><a href="dashboard.html">← Student dashboard</a></header><main class="wrap"><div class="eyebrow">CLINICAL YEARS · 4–6</div><section class="heading"><h1>Clinical Library</h1><p id="intro">Loading your clinical learning resources…</p></section><div id="message" class="notice">Checking your account access…</div><section id="resourceGrid" class="grid" aria-live="polite"></section><footer class="foot">SOMFORGE · Forging the doctors of tomorrow</footer></main>
 <script>
 const SUPABASE_URL="https://dfgaywdtxpajsqitaszy.supabase.co";
-const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmZ2F5dwd0eHBhanNxaXRhc3p5Iiwicm9sZSI6ImFub24iLCJpYXQiMTc5NDAyMDk4MCwiZXhwIjoyMTA5NTk2OTgwfQ.BAB1xZxEi9mXfeniBnU78X8chGo_8u99xe3nYErUOeg";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmZ2F5d2R0eHBhanNxaXRhc3p5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQwMjA5ODAsImV4cCI6MjEwOTU5Njk4MH0.BAB1xZxEi9mXfeniBnU78X8chGo_8u99xe3nYErUOeg";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const grid=document.getElementById("resourceGrid"),message=document.getElementById("message");
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));}
