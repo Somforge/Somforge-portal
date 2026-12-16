@@ -610,7 +610,22 @@ body{background:var(--background);color:var(--text)}.topbar{background:rgba(246,
               <option value="">Select your academic year</option>
               <option value="Year 2">Year 2 MBChB</option>
               <option value="Year 3">Year 3 MBChB</option>
+              <option value="Year 4">Year 4 MBChB</option>
+              <option value="Year 5">Year 5 MBChB</option>
+              <option value="Year 6">Year 6 MBChB</option>
             </select>
+          </div>
+
+          <div class="form-group" id="clinicalSiteGroup" hidden>
+            <label for="clinicalSite">Clinical site</label>
+            <select id="clinicalSite" name="clinicalSite">
+              <option value="">Select your clinical site</option>
+              <option value="KTH">KTH</option>
+              <option value="NTH">NTH</option>
+              <option value="Solwezi">Solwezi</option>
+              <option value="Chingola">Chingola</option>
+            </select>
+            <span class="strength-label">Required for Year 4, Year 5 and Year 6 students.</span>
           </div>
 
           <div class="form-group">
@@ -724,6 +739,18 @@ body{background:var(--background);color:var(--text)}.topbar{background:rgba(246,
     document.getElementById("currentYear").textContent =
       new Date().getFullYear();
 
+    const yearLevelSelect = document.getElementById("yearLevel");
+    const clinicalSiteGroup = document.getElementById("clinicalSiteGroup");
+    const clinicalSiteSelect = document.getElementById("clinicalSite");
+    function updateClinicalSiteField() {
+      const clinical = ["Year 4", "Year 5", "Year 6"].includes(yearLevelSelect.value);
+      clinicalSiteGroup.hidden = !clinical;
+      clinicalSiteSelect.required = clinical;
+      if (!clinical) clinicalSiteSelect.value = "";
+    }
+    yearLevelSelect.addEventListener("change", updateClinicalSiteField);
+    updateClinicalSiteField();
+
     // PASSWORD VISIBILITY
     document.querySelectorAll(".password-toggle").forEach(button => {
       button.addEventListener("click", () => {
@@ -817,6 +844,8 @@ body{background:var(--background);color:var(--text)}.topbar{background:rgba(246,
       const fullName = document.getElementById("fullName").value.trim();
       const email = document.getElementById("email").value.trim().toLowerCase();
       const yearLevel = document.getElementById("yearLevel").value;
+      const clinicalSite = document.getElementById("clinicalSite").value;
+      const isClinical = ["Year 4", "Year 5", "Year 6"].includes(yearLevel);
       const password = document.getElementById("password").value;
       const confirmPassword =
         document.getElementById("confirmPassword").value;
@@ -828,6 +857,10 @@ body{background:var(--background);color:var(--text)}.topbar{background:rgba(246,
 
       if (!yearLevel) {
         showMessage("Please select your academic year.", "error");
+        return;
+      }
+      if (isClinical && !["KTH", "NTH", "Solwezi", "Chingola"].includes(clinicalSite)) {
+        showMessage("Please select your clinical site.", "error");
         return;
       }
 
@@ -860,7 +893,8 @@ body{background:var(--background);color:var(--text)}.topbar{background:rgba(246,
           options: {
             data: {
               full_name: fullName,
-              year_level: yearLevel
+              year_level: yearLevel,
+              clinical_site: isClinical ? clinicalSite : null
             },
             emailRedirectTo:
               "https://somforge.github.io/Somforge-portal/login.html"

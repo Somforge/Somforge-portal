@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#101f31"><title>Clinical Library | SOMFORGE</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet"><style>
+:root{--navy:#101f31;--gold:#c5a166;--paper:#f6f3ed;--white:#fffefa;--text:#18283a;--muted:#66717c;--border:#e4ded3}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font-family:"DM Sans",sans-serif}a{color:inherit;text-decoration:none}.top{background:var(--navy);color:white;padding:20px clamp(18px,5vw,64px);display:flex;justify-content:space-between;align-items:center;gap:15px}.brand{font-family:"Playfair Display",serif;font-size:22px;letter-spacing:1px}.brand span{color:var(--gold)}.top a{font-size:12px;color:#f3dfbd}.wrap{max-width:1120px;margin:auto;padding:42px 22px 70px}.eyebrow{font-size:10px;letter-spacing:2px;font-weight:800;color:#92764b}.heading{margin:10px 0 26px}.heading h1{font:500 36px "Playfair Display",serif;color:var(--navy);margin:8px 0}.heading p{font-size:13px;line-height:1.7;color:var(--muted)}.notice{padding:15px 17px;background:#fffefa;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:13px;line-height:1.7}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:22px}.card{background:var(--white);border:1px solid var(--border);border-radius:9px;padding:21px;box-shadow:0 5px 20px #101f3108}.tag{font-size:9px;letter-spacing:1px;text-transform:uppercase;font-weight:800;color:#92764b}.card h2{font:500 21px "Playfair Display",serif;color:var(--navy);margin:10px 0}.card p{font-size:12px;line-height:1.7;color:var(--muted)}.action{display:inline-block;margin-top:14px;padding:10px 14px;border-radius:5px;background:var(--navy);color:white;font-size:11px;font-weight:700}.solution{white-space:pre-wrap;background:#f6f3ed;padding:13px;border-radius:6px;margin-top:12px;font-size:12px;line-height:1.7}.empty{margin-top:20px;padding:28px;text-align:center;border:1px dashed #cfc5b4;border-radius:8px;color:var(--muted);font-size:13px}.error{color:#a33d35}.foot{margin-top:35px;font-size:10px;color:#89919a;text-align:center}@media(max-width:520px){.wrap{padding:28px 15px 50px}.heading h1{font-size:30px}.top{align-items:flex-start}}
+</style></head><body><header class="top"><div class="brand">SOM<span>FORGE</span></div><a href="dashboard.html">← Student dashboard</a></header><main class="wrap"><div class="eyebrow">CLINICAL YEARS · 4–6</div><section class="heading"><h1>Clinical Library</h1><p id="intro">Loading your clinical learning resources…</p></section><div id="message" class="notice">Checking your account access…</div><section id="resourceGrid" class="grid" aria-live="polite"></section><footer class="foot">SOMFORGE · Forging the doctors of tomorrow</footer></main>
+<script>
+const SUPABASE_URL="https://dfgaywdtxpajsqitaszy.supabase.co";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmZ2F5d2R0eHBhanNxaXRhc3p5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQwMjA5ODAsImV4cCI6MjEwOTU5Njk4MH0.BAB1xZxEi9mXfeniBnU78X8chGo_8u99xe3nYErUOeg";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const grid=document.getElementById("resourceGrid"),message=document.getElementById("message");
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));}
+function setMessage(text,error=false){message.textContent=text;message.className="notice"+(error?" error":"");}
+async function init(){
+ try{
+  const {data:{session},error:authError}=await supabaseClient.auth.getSession();if(authError)throw authError;
+  if(!session){location.replace("login.html");return;}
+  const {data:p,error}=await supabaseClient.from("profiles").select("full_name,year_level,clinical_site,account_status").eq("id",session.user.id).single();
+  if(error||!p)throw error||new Error("Student profile not found.");
+  if(p.account_status!=="approved"){setMessage("Your account is awaiting administrator approval. Please contact the SOMFORGE administrator if you need assistance.",true);return;}
+  if(!["Year 4","Year 5","Year 6"].includes(p.year_level)||!["KTH","NTH","Solwezi","Chingola"].includes(p.clinical_site)){setMessage("Your clinical year or site is not assigned correctly. Please contact the administrator.",true);return;}
+  document.getElementById("intro").textContent=(p.full_name||"Student")+" · "+p.year_level+" · "+p.clinical_site+". Resources assigned to your year and clinical site appear below.";
+  const {data:rows,error:loadError}=await supabaseClient.from("clinical_resources").select("id,title,description,resource_type,file_url,external_url,solution_text,created_at").eq("published",true).contains("year_levels",[p.year_level]).contains("clinical_sites",[p.clinical_site]).order("created_at",{ascending:false});
+  if(loadError)throw loadError;
+  if(!rows?.length){grid.innerHTML='<div class="empty">There are no published resources for your year and site yet. Check back later.</div>';setMessage("Your clinical access is active. No matching resources have been published yet.");return;}
+  const cards=await Promise.all(rows.map(async r=>{
+   let action="";
+   if(r.file_url){const {data,error}=await supabaseClient.storage.from("learning-materials").createSignedUrl(r.file_url,3600);if(!error&&data?.signedUrl)action='<a class="action" href="'+esc(data.signedUrl)+'" target="_blank" rel="noopener">Open / download resource</a>';}
+   else if(r.external_url&&/^https:\/\//i.test(r.external_url))action='<a class="action" href="'+esc(r.external_url)+'" target="_blank" rel="noopener">Open resource ↗</a>';
+   const solution=r.solution_text?'<div class="solution">'+esc(r.solution_text)+'</div>':"";
+   return '<article class="card"><div class="tag">'+esc(r.resource_type.replaceAll("_"," "))+'</div><h2>'+esc(r.title)+'</h2><p>'+esc(r.description||"")+'</p>'+action+solution+'</article>';
+  }));
+  grid.innerHTML=cards.join("");setMessage(rows.length+" resource(s) available for "+p.year_level+" at "+p.clinical_site+".");
+ }catch(e){console.error(e);setMessage("We could not load your clinical library. "+(e.message||"Please try again later."),true);}
+}
+init();
+</script></body></html>
