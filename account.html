@@ -45,6 +45,30 @@
 .course-nav-toggle:focus-visible,.course-nav-list a:focus-visible{outline:2px solid #c5a166;outline-offset:2px}
 @media(max-width:680px){.course-nav-list a{font-size:14px;padding:9px}}
 
+
+/* Account page refinements */
+.page-heading{padding:4px 0 29px;margin-bottom:30px}
+.page-heading h1{font-size:clamp(34px,4vw,42px);line-height:1.15}
+.panel{padding:30px 31px;border-radius:13px;box-shadow:0 8px 28px rgba(16,31,49,.04)}
+.panel-head{margin-bottom:17px}
+.detail-grid{column-gap:38px}
+.detail{padding:20px 0}
+.detail-label{font-size:12px;letter-spacing:.1px;margin-bottom:9px}
+.detail-value{font-size:16px;line-height:1.55}
+.status{vertical-align:middle;letter-spacing:.15px;padding:7px 13px;font-size:11px}
+.action-link{min-height:46px;padding:13px 18px;border-radius:7px;font-size:12px;letter-spacing:.1px}
+.notice{padding:21px 23px;border-radius:9px;font-size:13px;line-height:1.85}
+@media(max-width:680px){
+ .content{padding:25px 16px 42px}
+ .page-heading{padding:0 0 25px;margin-bottom:23px}
+ .page-heading h1{font-size:34px}
+ .panel{padding:23px 19px;margin-bottom:17px}
+ .panel h2{font-size:23px}
+ .detail-grid{grid-template-columns:1fr}
+ .detail{padding:18px 0}
+ .detail-value{font-size:16px}
+ .notice{padding:19px 20px}
+}
 </style></head><body>
 <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
 <aside class="sidebar" id="sidebar"><div class="brand">SOM<span>FORGE</span></div><div class="nav-caption">Learning space</div><ul class="nav-links">
@@ -60,14 +84,14 @@
 <li><a class="" href="settings.html" ><span class="nav-icon">⚙</span>Settings</a></li></ul>
 <div class="sidebar-bottom"><div class="sidebar-note">Signed in as<br><strong id="sideName">SOMFORGE student</strong></div><button class="logout" id="logoutButton">Sign out</button></div></aside>
 <div class="main"><div class="mobile-header"><div class="mobile-brand">SOM<span>FORGE</span></div><button class="menu-button" onclick="toggleMenu()" aria-label="Open navigation">☰</button></div>
-<header class="topbar"><div class="breadcrumb">Student portal&nbsp; / &nbsp;<strong>My Account</strong></div><div class="profile-name" id="topName">Loading account...</div></header>
+<header class="topbar"><div class="breadcrumb">Student portal&nbsp; / &nbsp;<strong>My Account</strong></div><div class="profile-name" id="topName">Student account</div></header>
 <main class="content">
 <section class="page-heading"><div class="eyebrow">Student profile</div><h1>My Account</h1><p>Your personal and academic information associated with your SOMFORGE student account.</p></section>
 <section class="panel"><div class="panel-head"><div><h2>Personal information</h2><p class="panel-sub">Your registered account details.</p></div></div><div class="detail-grid">
-<div class="detail"><div class="detail-label">Full name</div><div class="detail-value" id="fullName">Loading...</div></div>
-<div class="detail"><div class="detail-label">Email address</div><div class="detail-value" id="email">Loading...</div></div>
-<div class="detail"><div class="detail-label">Academic year</div><div class="detail-value" id="yearLevel">Loading...</div></div>
-<div class="detail"><div class="detail-label">Account status</div><div class="detail-value" id="accountStatus">Loading...</div></div>
+<div class="detail"><div class="detail-label">Full name</div><div class="detail-value" id="fullName">—</div></div>
+<div class="detail"><div class="detail-label">Email address</div><div class="detail-value" id="email">—</div></div>
+<div class="detail"><div class="detail-label">Academic year</div><div class="detail-value" id="yearLevel">—</div></div>
+<div class="detail"><div class="detail-label">Account status</div><div class="detail-value" id="accountStatus" aria-live="polite">—</div></div>
 </div></section>
 <section class="panel"><div class="panel-head"><div><h2>Account management</h2><p class="panel-sub">Manage your learning access and account security from their dedicated pages.</p></div></div>
 <div class="detail-grid"><div class="detail"><div class="detail-value">Subscription and payments</div><p class="panel-sub">View your current access, renew your plan and review payment submissions.</p><a class="action-link" style="margin-top:14px" href="subscription.html">View subscription&nbsp; →</a></div>
@@ -83,7 +107,7 @@ async function requireUser(){const {data:{user},error}=await supabaseClient.auth
 async function loadStudentName(user){const {data}=await supabaseClient.from("profiles").select("full_name").eq("id",user.id).single();const name=data?.full_name||"Student";document.getElementById("topName").textContent=name;document.getElementById("sideName").textContent=name;return name;}
 document.getElementById("logoutButton").addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error){alert("Unable to sign out. Please try again.");return;}window.location.href="login.html";});
 
-(async()=>{const user=await requireUser();if(!user)return;await loadStudentName(user);const {data:profile,error}=await supabaseClient.from("profiles").select("full_name,email,year_level,account_status,clinical_site").eq("id",user.id).single();if(error||!profile){document.getElementById("fullName").textContent="Unable to load profile";return;}document.getElementById("fullName").textContent=profile.full_name||"—";document.getElementById("email").textContent=profile.email||user.email||"—";document.getElementById("yearLevel").textContent=profile.year_level||"—";if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){document.querySelector('a[href="subscription.html"]')?.closest(".detail")?.setAttribute("hidden","");document.getElementById("clinicalAccountAction").hidden=false;}const status=String(profile.account_status||"unknown").toLowerCase();const badge=document.createElement("span");badge.className="status "+(["approved","pending","rejected"].includes(status)?status:"unknown");badge.textContent=profile.account_status||"Unknown";document.getElementById("accountStatus").appendChild(badge);})();
+(async()=>{const user=await requireUser();if(!user)return;await loadStudentName(user);const {data:profile,error}=await supabaseClient.from("profiles").select("full_name,email,year_level,account_status,clinical_site").eq("id",user.id).single();if(error||!profile){document.getElementById("fullName").textContent="Unable to load profile";return;}document.getElementById("fullName").textContent=profile.full_name||"—";document.getElementById("email").textContent=profile.email||user.email||"—";document.getElementById("yearLevel").textContent=profile.year_level||"—";if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){document.querySelector('a[href="subscription.html"]')?.closest(".detail")?.setAttribute("hidden","");document.getElementById("clinicalAccountAction").hidden=false;}const status=String(profile.account_status||"unknown").toLowerCase();const badge=document.createElement("span");badge.className="status "+(["approved","pending","rejected"].includes(status)?status:"unknown");badge.textContent=profile.account_status||"Unknown";const statusElement=document.getElementById("accountStatus");statusElement.replaceChildren(badge);})();
 </script><script>
 /* Load the student's assigned courses directly into the sidebar navigation. */
 async function loadCourseNavigation(){
