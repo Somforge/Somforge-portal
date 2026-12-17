@@ -1279,10 +1279,8 @@ async function loadCourseNavigation(){
   if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){
    list.innerHTML='<li><a href="clinical.html">Open Clinical Library</a></li>';item.hidden=true;return;
   }
-  const {data:subs,error:subError}=await supabaseClient.from("subscriptions").select("status,start_date,end_date").eq("student_id",user.id).order("end_date",{ascending:false});
-  if(subError)throw subError;
-  const now=new Date();
-  const hasActiveSubscription=(subs||[]).some(sub=>sub.status==="active"&&sub.start_date&&sub.end_date&&new Date(sub.start_date)<=now&&new Date(sub.end_date)>now);
+  // My Courses must remain visible even when the student has no active subscription.
+  // The individual course page performs the subscription check after a course is opened.
   const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level").eq("year_level",profile.year_level).order("title");
   if(courseError)throw courseError;
   list.replaceChildren();
@@ -1293,19 +1291,9 @@ async function loadCourseNavigation(){
   courses.forEach(course=>{
    const li=document.createElement("li");const a=document.createElement("a");
    const title=document.createElement("span");title.className="course-nav-title";title.textContent=course.title;
-   if(hasActiveSubscription){
-    a.href="course.html?id="+encodeURIComponent(course.id);
-    a.appendChild(title);
-    if(currentCourseId===String(course.id)){a.classList.add("active");a.setAttribute("aria-current","page");}
-   }else{
-    a.href="subscription.html";a.className="course-locked";
-    a.setAttribute("aria-label",course.title+". Locked. Subscribe to access this course.");
-    a.title="Subscribe to unlock this course";
-    const lock=document.createElement("span");lock.className="course-lock";
-    const icon=document.createElement("span");icon.className="course-lock-icon";icon.setAttribute("aria-hidden","true");icon.textContent="🔒";
-    const label=document.createElement("span");label.textContent="Locked";
-    lock.append(icon,label);a.append(title,lock);
-   }
+   a.href="course.html?id="+encodeURIComponent(course.id);
+   a.appendChild(title);
+   if(currentCourseId===String(course.id)){a.classList.add("active");a.setAttribute("aria-current","page");}
    li.appendChild(a);list.appendChild(li);
   });
   if(currentCourseId){item.classList.add("expanded");toggle.setAttribute("aria-expanded","true");}
