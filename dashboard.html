@@ -822,6 +822,15 @@ body{background:var(--background);-webkit-font-smoothing:antialiased}
 .course-nav-toggle:focus-visible,.course-nav-list a:focus-visible{outline:2px solid #c5a166;outline-offset:2px}
 @media(max-width:680px){.course-nav-list a{font-size:14px;padding:9px}}
 
+
+/* Subscription-locked courses remain visible in the navigation. */
+.course-nav-list a.course-locked{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#c2cbd3;cursor:pointer}
+.course-nav-list a.course-locked:hover{background:rgba(197,161,102,.12);color:#fff}
+.course-nav-title{min-width:0;overflow-wrap:anywhere}
+.course-lock{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;color:#d6b978;font-size:11px;font-weight:700;white-space:nowrap}
+.course-lock-icon{font-size:13px;line-height:1}
+.course-nav-list a.course-locked:focus-visible{outline:2px solid #c5a166;outline-offset:2px}
+
 </style>
 </head>
 
@@ -1250,7 +1259,8 @@ loadDashboard();
 </script>
 
 <script>
-/* Load the student's assigned courses directly into the sidebar navigation. */
+/* Show assigned Year 2/3 courses to every approved student. Subscription
+   status controls whether each course opens or displays a lock. */
 async function loadCourseNavigation(){
  const list=document.getElementById("courseNavList");
  const item=document.querySelector(".course-nav-item");
@@ -1262,24 +1272,38 @@ async function loadCourseNavigation(){
   if(userError||!user){list.innerHTML='<li><span class="course-nav-loading">Sign in to view courses</span></li>';return;}
   const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("year_level,account_status,clinical_site").eq("id",user.id).single();
   if(profileError||!profile||profile.account_status!=="approved"||!profile.year_level){
-   list.innerHTML='<li><span class="course-nav-loading">Courses unavailable</span></li>';return;
+   list.innerHTML='<li><span class="course-nav-loading">Courses appear after account approval</span></li>';return;
   }
-  if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){list.innerHTML='<li><a href="clinical.html">Open Clinical Library</a></li>';item.hidden=true;return;}\n  const {data:subs,error:subError}=await supabaseClient.from("subscriptions").select("status,start_date,end_date").eq("student_id",user.id).order("end_date",{ascending:false});
+  if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){
+   list.innerHTML='<li><a href="clinical.html">Open Clinical Library</a></li>';item.hidden=true;return;
+  }
+  const {data:subs,error:subError}=await supabaseClient.from("subscriptions").select("status,start_date,end_date").eq("student_id",user.id).order("end_date",{ascending:false});
   if(subError)throw subError;
   const now=new Date();
-  const active=(subs||[]).some(s=>s.status==="active"&&s.start_date&&s.end_date&&new Date(s.start_date)<=now&&new Date(s.end_date)>now);
-  if(!active){list.innerHTML='<li><span class="course-nav-loading">Active subscription required</span></li>';return;}
+  const hasActiveSubscription=(subs||[]).some(sub=>sub.status==="active"&&sub.start_date&&sub.end_date&&new Date(sub.start_date)<=now&&new Date(sub.end_date)>now);
   const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level").eq("year_level",profile.year_level).order("title");
   if(courseError)throw courseError;
   list.replaceChildren();
   if(!courses||!courses.length){
    const li=document.createElement("li");const span=document.createElement("span");
-   span.className="course-nav-loading";span.textContent="No courses assigned";li.appendChild(span);list.appendChild(li);return;
+   span.className="course-nav-loading";span.textContent="No courses assigned yet";li.appendChild(span);list.appendChild(li);return;
   }
   courses.forEach(course=>{
    const li=document.createElement("li");const a=document.createElement("a");
-   a.href="course.html?id="+encodeURIComponent(course.id);a.textContent=course.title;
-   if(currentCourseId===String(course.id)){a.classList.add("active");a.setAttribute("aria-current","page");}
+   const title=document.createElement("span");title.className="course-nav-title";title.textContent=course.title;
+   if(hasActiveSubscription){
+    a.href="course.html?id="+encodeURIComponent(course.id);
+    a.appendChild(title);
+    if(currentCourseId===String(course.id)){a.classList.add("active");a.setAttribute("aria-current","page");}
+   }else{
+    a.href="subscription.html";a.className="course-locked";
+    a.setAttribute("aria-label",course.title+". Locked. Subscribe to access this course.");
+    a.title="Subscribe to unlock this course";
+    const lock=document.createElement("span");lock.className="course-lock";
+    const icon=document.createElement("span");icon.className="course-lock-icon";icon.setAttribute("aria-hidden","true");icon.textContent="🔒";
+    const label=document.createElement("span");label.textContent="Locked";
+    lock.append(icon,label);a.append(title,lock);
+   }
    li.appendChild(a);list.appendChild(li);
   });
   if(currentCourseId){item.classList.add("expanded");toggle.setAttribute("aria-expanded","true");}
