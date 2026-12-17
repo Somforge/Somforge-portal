@@ -1197,7 +1197,13 @@ function renderPaymentSubmissions() {
         const reviewActions = item.status === "pending"
             ? '<button class="btn btn-approve" onclick="reviewPayment(\'' + item.id + '\',true)">Approve</button> <button class="btn btn-suspend" onclick="reviewPayment(\'' + item.id + '\',false)">Reject</button>'
             : '<small>' + escapeHTML(item.admin_note || (item.reviewed_at ? "Reviewed " + formatDate(item.reviewed_at) : "Reviewed")) + '</small>';
-        return '<tr><td><strong>' + escapeHTML(student?.full_name || "Student unavailable") + '</strong><br><small>' + escapeHTML(student?.email || "") + '</small></td><td>' + escapeHTML(pkg) + '<br><strong>K' + Number(item.amount_zmw).toLocaleString() + '</strong></td><td>' + escapeHTML(method) + phone + '<br><small>Ref: ' + escapeHTML(item.transaction_reference) + '</small></td><td>' + escapeHTML(formatDate(item.created_at)) + '</td><td><span class="badge ' + badgeClass + '">' + escapeHTML(item.status) + '</span></td><td>' + reviewActions + '</td></tr>';
+        const actions = [
+            active ? '<button class="btn btn-suspend" onclick="suspendSubscription(\'' + sub.id + '\')">Suspend</button>' : '',
+            sub.status === "suspended" ? '<button class="btn btn-approve" onclick="restoreSubscription(\'' + sub.id + '\')">Reactivate</button>' : '',
+            active || sub.status === "suspended" ? '<button class="btn btn-suspend" onclick="cancelSubscription(\'' + sub.id + '\')">Cancel</button>' : '',
+            '<button class="btn btn-suspend" onclick="deleteSubscription(\'' + sub.id + '\')">Delete</button>'
+        ].filter(Boolean).join(' ');
+        return '<tr><td><strong>' + escapeHTML(student?.full_name || "Student unavailable") + '</strong><br><small>' + escapeHTML(student?.email || "") + '</small></td><td>' + escapeHTML(formatDate(sub.start_date)) + '</td><td>' + escapeHTML(formatDate(sub.end_date)) + '</td><td><span class="badge ' + cls + '">' + escapeHTML(status) + '</span></td><td>' + actions + '</td></tr>';
     }).join("");
 }
 
@@ -1307,7 +1313,7 @@ function renderStudents() {
             : "Not subscribed";
 
         const accountClass =
-            ["approved", "pending", "rejected"].includes(accountStatus)
+            ["approved", "pending", "rejected", "suspended"].includes(accountStatus)
                 ? accountStatus
                 : "unknown";
 
@@ -1397,6 +1403,39 @@ function renderStudents() {
     }).join("");
 }
 
+/* STUDENT ACCOUNT ACCESS */
+async function setStudentAccountStatus(studentId, status) {
+    const student = students.find(item => item.id === studentId);
+    if (!student || !["approved", "suspended"].includes(status)) return;
+    const action = status === "suspended" ? "suspend this student's account? This blocks learning access." : "reactivate this student's account?";
+    if (!confirm(action)) return;
+    const { error } = await supabaseClient.from("profiles").update({ account_status: status }).eq("id", studentId);
+    if (error) { showMessage("Could not update student account: " + error.message, "error"); return; }
+    showMessage(status === "suspended" ? "Student account suspended." : "Student account reactivated.");
+    await loadData();
+}
+
+async function restoreSubscription(subscriptionId) {
+    const sub = subscriptions.find(item => item.id === subscriptionId);
+    if (!sub || sub.status !== "suspended") return;
+    if (!confirm("Reactivate this subscription? Its original dates will be retained.")) return;
+    const { error } = await supabaseClient.from("subscriptions").update({ status: "active" }).eq("id", subscriptionId);
+    if (error) { showMessage("Could not reactivate subscription: " + error.message, "error"); return; }
+    showMessage("Subscription reactivated. Check its dates before relying on access."); await loadData();
+}
+async function cancelSubscription(subscriptionId) {
+    if (!confirm("Cancel this subscription? The record and payment history will be retained.")) return;
+    const { error } = await supabaseClient.from("subscriptions").update({ status: "cancelled" }).eq("id", subscriptionId);
+    if (error) { showMessage("Could not cancel subscription: " + error.message, "error"); return; }
+    showMessage("Subscription cancelled."); await loadData();
+}
+async function deleteSubscription(subscriptionId) {
+    if (!confirm("PERMANENTLY DELETE this subscription record? Payment submissions and the student's account will remain.")) return;
+    if (!confirm("Final confirmation: permanently delete this subscription record?")) return;
+    const { error } = await supabaseClient.from("subscriptions").delete().eq("id", subscriptionId);
+    if (error) { showMessage("Could not delete subscription: " + error.message, "error"); return; }
+    showMessage("Subscription record deleted. Payment history was not changed."); await loadData();
+}
 /* APPROVE STUDENT */
 
 async function approveStudent(studentId) {
