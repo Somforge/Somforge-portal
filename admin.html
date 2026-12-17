@@ -1203,7 +1203,7 @@ function renderPaymentSubmissions() {
             active || sub.status === "suspended" ? '<button class="btn btn-suspend" onclick="cancelSubscription(\'' + sub.id + '\')">Cancel</button>' : '',
             '<button class="btn btn-suspend" onclick="deleteSubscription(\'' + sub.id + '\')">Delete</button>'
         ].filter(Boolean).join(' ');
-        return '<tr><td><strong>' + escapeHTML(student?.full_name || "Student unavailable") + '</strong><br><small>' + escapeHTML(student?.email || "") + '</small></td><td>' + escapeHTML(formatDate(sub.start_date)) + '</td><td>' + escapeHTML(formatDate(sub.end_date)) + '</td><td><span class="badge ' + cls + '">' + escapeHTML(status) + '</span></td><td>' + actions + '</td></tr>';
+        const actions = [active ? '<button class="btn btn-suspend" onclick="suspendSubscription(\'' + sub.id + '\')">Suspend</button>' : '', sub.status === "suspended" ? '<button class="btn btn-approve" onclick="restoreSubscription(\'' + sub.id + '\')">Reactivate</button>' : '', (active || sub.status === "suspended") ? '<button class="btn btn-suspend" onclick="cancelSubscription(\'' + sub.id + '\')">Cancel</button>' : '', '<button class="btn btn-suspend" onclick="deleteSubscription(\'' + sub.id + '\')">Delete</button>'].filter(Boolean).join(" "); return '<tr><td><strong>' + escapeHTML(student?.full_name || "Student unavailable") + '</strong><br><small>' + escapeHTML(student?.email || "") + '</small></td><td>' + escapeHTML(formatDate(sub.start_date)) + '</td><td>' + escapeHTML(formatDate(sub.end_date)) + '</td><td><span class="badge ' + cls + '">' + escapeHTML(status) + '</span></td><td>' + actions + '</td></tr>';
     }).join("");
 }
 
