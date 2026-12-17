@@ -15,7 +15,7 @@ async function init(){
   if(!session){location.replace("login.html");return;}
   const {data:p,error}=await supabaseClient.from("profiles").select("full_name,year_level,clinical_site,account_status").eq("id",session.user.id).single();
   if(error||!p)throw error||new Error("Student profile not found.");
-  if(p.account_status!=="approved"){setMessage("Your account is awaiting administrator approval. Please contact the SOMFORGE administrator if you need assistance.",true);return;}
+  if(p.account_status!=="approved"){setMessage(p.account_status==="suspended"?"Your account has been suspended. Please contact the SOMFORGE administrator for assistance.":"Your account is awaiting administrator approval. Please contact the SOMFORGE administrator if you need assistance.",true);return;}
   if(!["Year 4","Year 5","Year 6"].includes(p.year_level)||!["KTH","NTH","Solwezi","Chingola"].includes(p.clinical_site)){setMessage("Your clinical year or site is not assigned correctly. Please contact the administrator.",true);return;}
   document.getElementById("intro").textContent=(p.full_name||"Student")+" · "+p.year_level+" · "+p.clinical_site+". Resources assigned to your year and clinical site appear below.";
   const {data:rows,error:loadError}=await supabaseClient.from("clinical_resources").select("id,title,description,resource_type,file_url,external_url,solution_text,created_at").eq("published",true).contains("year_levels",[p.year_level]).contains("clinical_sites",[p.clinical_site]).order("created_at",{ascending:false});
