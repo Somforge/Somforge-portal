@@ -1140,9 +1140,11 @@ async function loadDashboard() {
                     ? "Registration not approved"
                     : "Awaiting account approval";
 
-            accessMessage.textContent = profile.account_status === "rejected"
-                ? "Your registration was not approved. Please contact the SOMFORGE administrator for assistance."
-                : "Your account is awaiting administrator approval. Please check again after the administrator has approved it.";
+            accessMessage.textContent = profile.account_status === "suspended"
+                ? "Your account has been suspended. Please contact the SOMFORGE administrator for assistance."
+                : profile.account_status === "rejected"
+                    ? "Your registration was not approved. Please contact the SOMFORGE administrator for assistance."
+                    : "Your account is awaiting administrator approval. Please check again after the administrator has approved it.";
 
             return;
         }
