@@ -1279,6 +1279,8 @@ function renderStudents() {
             <tr>
                 <td colspan="6" class="empty">
                     No students found.
+                    ${accountStatus === "approved" ? '<button class="btn btn-suspend" onclick="setStudentAccountStatus(\'' + student.id + '\',\'suspended\')">Suspend account</button>' : accountStatus === "suspended" ? '<button class="btn btn-approve" onclick="setStudentAccountStatus(\'' + student.id + '\',\'approved\')">Reactivate account</button>' : ""}
+
                 </td>
             </tr>
         `;
