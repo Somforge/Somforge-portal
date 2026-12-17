@@ -1542,32 +1542,9 @@ async function loadPage() {
             return;
         }
 
-        const { data: subscriptions, error: subscriptionError } =
-            await supabaseClient
-                .from("subscriptions")
-                .select("status,start_date,end_date")
-                .eq("student_id", user.id)
-                .order("end_date", { ascending: false });
-
-        if (subscriptionError) throw subscriptionError;
-
-        const now = new Date();
-
-        const activeSubscription = (subscriptions || []).find(sub => {
-            return sub.status === "active" &&
-                sub.start_date &&
-                sub.end_date &&
-                new Date(sub.start_date) <= now &&
-                new Date(sub.end_date) > now;
-        });
-
-        if (!activeSubscription) {
-            showMessage(
-                document.getElementById("termGrid"),
-                "Your subscription is not currently active. Please contact the administrator."
-            );
-            return;
-        }
+        // Subscription status must not prevent the student from seeing the course.
+        // It is checked after the selected course has been loaded, so the lock
+        // appears inside that course rather than on the My Courses list.
 
         const params = new URLSearchParams(window.location.search);
         const courseId = params.get("id");
@@ -1609,6 +1586,38 @@ async function loadPage() {
 
         document.getElementById("courseCode").textContent = code.toUpperCase();
 
+        const { data: subscriptions, error: subscriptionError } =
+            await supabaseClient
+                .from("subscriptions")
+                .select("status,start_date,end_date")
+                .eq("student_id", user.id)
+                .order("end_date", { ascending: false });
+
+        if (subscriptionError) throw subscriptionError;
+
+        const now = new Date();
+        const activeSubscription = (subscriptions || []).some(sub =>
+            sub.status === "active" &&
+            sub.start_date &&
+            sub.end_date &&
+            new Date(sub.start_date) <= now &&
+            new Date(sub.end_date) > now
+        );
+
+        if (!activeSubscription) {
+            showMessage(
+                document.getElementById("termGrid"),
+                "🔒 Subscription required. This course is visible, but you need an active subscription to access its learning materials. Please contact the SOMFORGE administrator to subscribe."
+            );
+            document.getElementById("categoryGrid").replaceChildren();
+            document.getElementById("categoryHeading").textContent = "Course access locked";
+            document.getElementById("categoryDescription").textContent =
+                "Activate your subscription to access lectures, notes, past papers and other learning materials.";
+            document.getElementById("courseMaterialSearch").hidden = true;
+            return;
+        }
+
+        document.getElementById("courseMaterialSearch").hidden = false;
         renderTerms();
 
         await loadTermMaterials();
@@ -1669,11 +1678,7 @@ async function loadCourseNavigation(){
   if(profileError||!profile||profile.account_status!=="approved"||!profile.year_level){
    list.innerHTML='<li><span class="course-nav-loading">Courses unavailable</span></li>';return;
   }
-  const {data:subs,error:subError}=await supabaseClient.from("subscriptions").select("status,start_date,end_date").eq("student_id",user.id).order("end_date",{ascending:false});
-  if(subError)throw subError;
-  const now=new Date();
-  const active=(subs||[]).some(s=>s.status==="active"&&s.start_date&&s.end_date&&new Date(s.start_date)<=now&&new Date(s.end_date)>now);
-  if(!active){list.innerHTML='<li><span class="course-nav-loading">Active subscription required</span></li>';return;}
+  // Always show assigned courses to approved students, regardless of subscription status.
   const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level").eq("year_level",profile.year_level).order("title");
   if(courseError)throw courseError;
   list.replaceChildren();
