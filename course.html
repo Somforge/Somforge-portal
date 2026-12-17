@@ -1535,7 +1535,9 @@ async function loadPage() {
         if (profile.account_status !== "approved") {
             showMessage(
                 document.getElementById("termGrid"),
-                "Your account is awaiting administrator approval."
+                profile.account_status === "suspended"
+                    ? "Your account has been suspended. Please contact the SOMFORGE administrator for assistance."
+                    : "Your account is awaiting administrator approval."
             );
             return;
         }
