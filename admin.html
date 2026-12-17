@@ -1195,8 +1195,9 @@ function renderPaymentSubmissions() {
         const phone = item.sender_phone ? '<br><small>Paid from: ' + escapeHTML(item.sender_phone) + '</small>' : "";
         const badgeClass = item.status === "approved" ? "active" : item.status === "rejected" ? "rejected" : "pending";
         const reviewActions = item.status === "pending"
-            ? '<button class="btn btn-approve" onclick="reviewPayment(\'' + item.id + '\',true)">Approve</button> <button class="btn btn-suspend" onclick="reviewPayment(\'' + item.id + '\',false)">Reject</button>'
+            ? '<button class="btn btn-approve" onclick="reviewPayment(\\'' + item.id + '\\',true)">Approve</button> <button class="btn btn-suspend" onclick="reviewPayment(\\'' + item.id + '\\',false)">Reject</button>'
             : '<small>' + escapeHTML(item.admin_note || (item.reviewed_at ? "Reviewed " + formatDate(item.reviewed_at) : "Reviewed")) + '</small>';
+        return '<tr><td><strong>' + escapeHTML(student?.full_name || "Student unavailable") + '</strong><br><small>' + escapeHTML(student?.email || "") + '</small></td><td>' + escapeHTML(pkg) + '<br><strong>K' + Number(item.amount_zmw).toLocaleString() + '</strong></td><td>' + escapeHTML(method) + phone + '<br><small>Ref: ' + escapeHTML(item.transaction_reference) + '</small></td><td>' + escapeHTML(formatDate(item.created_at)) + '</td><td><span class="badge ' + badgeClass + '">' + escapeHTML(item.status) + '</span></td><td>' + reviewActions + '</td></tr>';
     }).join("");
 }
 
