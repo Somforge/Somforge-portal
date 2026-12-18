@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#101f31"><title>My Account | SOMFORGE</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#101f31"><title>Subscription | SOMFORGE</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet"><style>
 :root{--navy:#101f31;--navy-light:#1a2c40;--gold:#c5a166;--paper:#f6f3ed;--white:#fffefa;--text:#18283a;--muted:#66717c;--border:#e4ded3;--green:#276746;--red:#a33d35;--shadow:0 5px 22px rgba(16,31,49,.045)}
 *{box-sizing:border-box;margin:0;padding:0}body{font-family:"DM Sans",sans-serif;background:var(--paper);color:var(--text);-webkit-font-smoothing:antialiased}a{text-decoration:none;color:inherit}button,input,select{font:inherit}
@@ -125,7 +125,15 @@ th,td{padding:14px 15px;vertical-align:middle}
 .course-nav-toggle:focus-visible,.course-nav-list a:focus-visible{outline:2px solid #c5a166;outline-offset:2px}
 @media(max-width:680px){.course-nav-list a{font-size:14px;padding:9px}}
 
-</style></head><body>
+</style><style id="somforge-readability-refinement">
+/* SomForge readability refinement */
+body{font-size:15px}
+.detail-label,.form-group label,.field-label{font-size:13px!important;line-height:1.5}
+.panel p,.subscription-detail,.payment-note{font-size:15px;line-height:1.65}
+.form-group input,.form-group select{font-size:16px;min-height:49px}
+.btn,button{font-size:14px;min-height:46px}
+</style>
+</head><body>
 <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
 <aside class="sidebar" id="sidebar"><div class="brand">SOM<span>FORGE</span></div><div class="nav-caption">Learning space</div><ul class="nav-links">
 <li><a href="dashboard.html"><span class="nav-icon">⌂</span>Dashboard</a></li><li class="course-nav-item">
