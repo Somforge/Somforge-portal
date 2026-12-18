@@ -59,6 +59,16 @@
 .course-nav-toggle:focus-visible,.course-nav-list a:focus-visible{outline:2px solid #c5a166;outline-offset:2px}
 @media(max-width:680px){.course-nav-list a{font-size:14px;padding:9px}}
 
+
+.preference-list{margin-top:18px;border-top:1px solid var(--border)}
+.preference-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:17px 0;border-bottom:1px solid #eee9e0;cursor:pointer}
+.preference-row strong{display:block;font-size:13px;color:var(--navy);margin-bottom:5px}
+.preference-row small{display:block;font-size:12px;line-height:1.6;color:var(--muted)}
+.preference-row input{appearance:none;-webkit-appearance:none;width:43px;height:25px;flex:0 0 43px;border-radius:20px;background:#cbd1d7;position:relative;cursor:pointer;transition:background .2s}
+.preference-row input:before{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
+.preference-row input:checked{background:#276746}
+.preference-row input:checked:before{transform:translateX(18px)}
+.preference-row input:focus-visible{outline:3px solid rgba(197,161,102,.35);outline-offset:3px}
 </style></head><body>
 <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
 <aside class="sidebar" id="sidebar"><div class="brand">SOM<span>FORGE</span></div><div class="nav-caption">Learning space</div><ul class="nav-links">
@@ -75,7 +85,14 @@
 <div class="sidebar-bottom"><div class="sidebar-note">Signed in as<br><strong id="sideName">SOMFORGE student</strong></div><button class="logout" id="logoutButton">Sign out</button></div></aside>
 <div class="main"><div class="mobile-header"><div class="mobile-brand">SOM<span>FORGE</span></div><button class="menu-button" onclick="toggleMenu()" aria-label="Open navigation">☰</button></div>
 <header class="topbar"><div class="breadcrumb">Student portal&nbsp; / &nbsp;<strong>Settings</strong></div><div class="profile-name" id="topName">Loading account...</div></header>
-<main class="content"><section class="intro"><div class="eyebrow">Account preferences</div><h2>Account settings</h2><p>Manage your password and the security of your SOMFORGE account.</p></section><section class="section"><h3>Change password</h3><p class="panel-sub">Choose a strong password of at least 8 characters that you do not use on other websites.</p><form id="passwordForm" style="margin-top:22px"><div class="form-group"><label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password" required placeholder="Enter your current password"></div><div class="payment-form"><div class="form-group"><label for="newPassword">New password</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters"></div><div class="form-group"><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter it again"></div></div><button class="btn btn-primary" id="updatePassword">Update password</button><div id="passwordMessage" class="message" role="status"></div></form></section><section class="section"><h3>Security guidance</h3><p class="panel-sub">Never share your password or verification codes. Sign out when using a shared computer. If you suspect someone else has accessed your account, change your password as soon as possible.</p></section><footer style="padding-top:24px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">© SOMFORGE · Student learning portal</footer></main></div>
+<main class="content"><section class="intro"><div class="eyebrow">Account preferences</div><h2>Account settings</h2><p>Manage your password and the security of your SOMFORGE account.</p></section><section class="section"><h3>Change password</h3><p class="panel-sub">Choose a strong password of at least 8 characters that you do not use on other websites.</p><form id="passwordForm" style="margin-top:22px"><div class="form-group"><label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password" required placeholder="Enter your current password"></div><div class="payment-form"><div class="form-group"><label for="newPassword">New password</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters"></div><div class="form-group"><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter it again"></div></div><button class="btn btn-primary" id="updatePassword">Update password</button><div id="passwordMessage" class="message" role="status"></div></form></section><section class="section" id="notificationSettings"><h3>Notification preferences</h3><p class="panel-sub">Choose which account-related updates you would like to receive. These preferences are saved to your SomForge account.</p><div class="preference-list">
+<label class="preference-row"><span><strong>Academic announcements</strong><small>Important notices, deadlines and academic information.</small></span><input type="checkbox" id="prefAcademic" checked></label>
+<label class="preference-row"><span><strong>Course updates</strong><small>Updates about learning materials and assigned courses.</small></span><input type="checkbox" id="prefCourses" checked></label>
+<label class="preference-row"><span><strong>Payment notifications</strong><small>Subscription, payment submission and payment-status updates.</small></span><input type="checkbox" id="prefPayments" checked></label>
+</div><button class="btn" id="savePreferences" type="button" style="margin-top:18px">Save preferences</button><div id="preferencesMessage" class="message" role="status" aria-live="polite"></div></section>
+<section class="section"><h3>Learning preferences</h3><p class="panel-sub">Document access and reading options will be managed here as SomForge's protected learning library is introduced. Downloaded protected documents will be handled separately from these account preferences.</p></section>
+<section class="section"><h3>Account information</h3><p class="panel-sub">Your registered name, email address and academic year are maintained by the SomForge administration team. Contact an administrator if any of these details need correction.</p><a class="action-link" href="account.html" style="margin-top:14px">View account information&nbsp; →</a></section>
+<section class="section"><h3>Security guidance</h3><p class="panel-sub">Never share your password or verification codes. Sign out when using a shared computer. If you suspect someone else has accessed your account, change your password as soon as possible.</p></section><footer style="padding-top:24px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">© SOMFORGE · Student learning portal</footer></main></div>
 <script>
 
 const SUPABASE_URL="https://dfgaywdtxpajsqitaszy.supabase.co";
@@ -131,5 +148,28 @@ document.querySelector(".course-nav-toggle")?.addEventListener("click",function(
  this.setAttribute("aria-expanded",String(expanded));
 });
 loadCourseNavigation();
+
+const preferenceControls={email_academic:document.getElementById("prefAcademic"),email_course_updates:document.getElementById("prefCourses"),email_payment_updates:document.getElementById("prefPayments")};
+const preferenceMessage=document.getElementById("preferencesMessage");
+async function loadPreferences(){
+ const {data:{user}}=await supabaseClient.auth.getUser();
+ if(!user)return;
+ const {data,error}=await supabaseClient.from("student_preferences").select("email_academic,email_course_updates,email_payment_updates").eq("user_id",user.id).maybeSingle();
+ if(error){preferenceMessage.textContent="Unable to load saved preferences. Please refresh and try again.";preferenceMessage.className="message error";return;}
+ if(data){preferenceControls.email_academic.checked=data.email_academic;preferenceControls.email_course_updates.checked=data.email_course_updates;preferenceControls.email_payment_updates.checked=data.email_payment_updates;}
+}
+document.getElementById("savePreferences").addEventListener("click",async()=>{
+ const button=document.getElementById("savePreferences");
+ button.disabled=true;preferenceMessage.textContent="Saving your preferences…";preferenceMessage.className="message";
+ const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+ if(userError||!user){button.disabled=false;preferenceMessage.textContent="Your session has expired. Please sign in again.";preferenceMessage.className="message error";return;}
+ const payload={user_id:user.id,email_academic:preferenceControls.email_academic.checked,email_course_updates:preferenceControls.email_course_updates.checked,email_payment_updates:preferenceControls.email_payment_updates.checked,updated_at:new Date().toISOString()};
+ const {error}=await supabaseClient.from("student_preferences").upsert(payload,{onConflict:"user_id"});
+ button.disabled=false;
+ if(error){preferenceMessage.textContent="Unable to save preferences. Please try again.";preferenceMessage.className="message error";return;}
+ preferenceMessage.textContent="Your notification preferences have been saved.";preferenceMessage.className="message success";
+});
+loadPreferences();
+
 </script>
 </body></html>
