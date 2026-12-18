@@ -69,6 +69,22 @@
 .preference-row input:checked{background:#276746}
 .preference-row input:checked:before{transform:translateX(18px)}
 .preference-row input:focus-visible{outline:3px solid rgba(197,161,102,.35);outline-offset:3px}
+
+.settings-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.settings-card{display:flex;align-items:center;gap:17px;width:100%;min-height:124px;padding:23px 22px;text-align:left;background:var(--white);border:1px solid var(--border);border-radius:11px;box-shadow:var(--shadow);cursor:pointer;transition:border-color .18s,transform .18s,box-shadow .18s;color:inherit}
+.settings-card:hover{border-color:#c5a166;transform:translateY(-2px);box-shadow:0 9px 25px rgba(16,31,49,.08)}
+.settings-card:focus-visible,.settings-back:focus-visible{outline:3px solid rgba(197,161,102,.4);outline-offset:3px}
+.settings-card-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:9px;background:#f0ece4;color:var(--navy);font-size:23px}
+.settings-card-copy{display:block;flex:1;min-width:0}
+.settings-card-copy strong{display:block;color:var(--navy);font-size:15px;font-weight:700;margin-bottom:7px}
+.settings-card-copy small{display:block;color:var(--muted);font-size:12px;line-height:1.65;font-weight:400}
+.settings-arrow{color:#a48759;font-size:21px}
+.settings-back{display:inline-flex;align-items:center;gap:9px;border:0;background:transparent;color:#78613e;font-size:13px;font-weight:700;padding:4px 0 20px;cursor:pointer}
+.settings-detail-heading{padding:4px 0 23px;margin-bottom:22px;border-bottom:1px solid var(--border)}
+.settings-detail-heading h2{font-family:"Playfair Display",Georgia,serif;font-size:31px;font-weight:500;color:var(--navy);margin-bottom:8px}
+.settings-detail-heading p{font-size:13px;line-height:1.7;color:var(--muted)}
+.settings-panel .section{margin-bottom:16px}
+@media(max-width:680px){.settings-overview{grid-template-columns:1fr;gap:12px}.settings-card{min-height:105px;padding:19px 17px;gap:14px}.settings-card-icon{flex-basis:43px;width:43px;height:43px}.settings-card-copy strong{font-size:14px}.settings-detail-heading h2{font-size:28px}}
 </style></head><body>
 <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
 <aside class="sidebar" id="sidebar"><div class="brand">SOM<span>FORGE</span></div><div class="nav-caption">Learning space</div><ul class="nav-links">
@@ -85,14 +101,27 @@
 <div class="sidebar-bottom"><div class="sidebar-note">Signed in as<br><strong id="sideName">SOMFORGE student</strong></div><button class="logout" id="logoutButton">Sign out</button></div></aside>
 <div class="main"><div class="mobile-header"><div class="mobile-brand">SOM<span>FORGE</span></div><button class="menu-button" onclick="toggleMenu()" aria-label="Open navigation">☰</button></div>
 <header class="topbar"><div class="breadcrumb">Student portal&nbsp; / &nbsp;<strong>Settings</strong></div><div class="profile-name" id="topName">Loading account...</div></header>
-<main class="content"><section class="intro"><div class="eyebrow">Account preferences</div><h2>Account settings</h2><p>Manage your password and the security of your SOMFORGE account.</p></section><section class="section"><h3>Change password</h3><p class="panel-sub">Choose a strong password of at least 8 characters that you do not use on other websites.</p><form id="passwordForm" style="margin-top:22px"><div class="form-group"><label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password" required placeholder="Enter your current password"></div><div class="payment-form"><div class="form-group"><label for="newPassword">New password</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters"></div><div class="form-group"><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter it again"></div></div><button class="btn btn-primary" id="updatePassword">Update password</button><div id="passwordMessage" class="message" role="status"></div></form></section><section class="section" id="notificationSettings"><h3>Notification preferences</h3><p class="panel-sub">Choose which account-related updates you would like to receive. These preferences are saved to your SomForge account.</p><div class="preference-list">
+<main class="content">
+<section class="intro" id="settingsIntro"><div class="eyebrow">Account preferences</div><h2>Settings</h2><p>Manage your security, notifications and learning preferences from one place.</p></section>
+<section class="settings-overview" id="settingsOverview" aria-label="Settings categories">
+<button class="settings-card" type="button" data-open="security"><span class="settings-card-icon">⌑</span><span class="settings-card-copy"><strong>Security and sign-in</strong><small>Manage your password and keep your account secure.</small></span><span class="settings-arrow">→</span></button>
+<button class="settings-card" type="button" data-open="notifications"><span class="settings-card-icon">♧</span><span class="settings-card-copy"><strong>Notifications</strong><small>Choose which updates and announcements you receive.</small></span><span class="settings-arrow">→</span></button>
+<button class="settings-card" type="button" data-open="learning"><span class="settings-card-icon">▤</span><span class="settings-card-copy"><strong>Learning preferences</strong><small>Manage your learning and document preferences.</small></span><span class="settings-arrow">→</span></button>
+<button class="settings-card" type="button" data-open="account"><span class="settings-card-icon">◉</span><span class="settings-card-copy"><strong>Account information</strong><small>View your registered details and account information.</small></span><span class="settings-arrow">→</span></button>
+</section>
+<section class="settings-detail" id="settingsDetail" hidden>
+<button class="settings-back" id="settingsBack" type="button">← <span>All settings</span></button>
+<div class="settings-detail-heading"><div class="eyebrow" id="detailEyebrow">Settings</div><h2 id="detailTitle">Settings</h2><p id="detailDescription"></p></div>
+<div id="settings-security" class="settings-panel" hidden><section class="section"><h3>Change password</h3><p class="panel-sub">Choose a strong password of at least 8 characters that you do not use on other websites.</p><form id="passwordForm" style="margin-top:22px"><div class="form-group"><label for="currentPassword">Current password</label><input id="currentPassword" type="password" autocomplete="current-password" required placeholder="Enter your current password"></div><div class="payment-form"><div class="form-group"><label for="newPassword">New password</label><input id="newPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters"></div><div class="form-group"><label for="confirmPassword">Confirm new password</label><input id="confirmPassword" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter it again"></div></div><button class="btn btn-primary" id="updatePassword">Update password</button><div id="passwordMessage" class="message" role="status"></div></form></section><section class="section"><h3>Security guidance</h3><p class="panel-sub">Never share your password or verification codes. Sign out when using a shared computer. If you suspect someone else has accessed your account, change your password as soon as possible.</p></section></div>
+<div id="settings-notifications" class="settings-panel" hidden><section class="section"><h3>Notification preferences</h3><p class="panel-sub">Choose which account-related updates you would like to receive. Your choices are saved to your SomForge account.</p><div class="preference-list">
 <label class="preference-row"><span><strong>Academic announcements</strong><small>Important notices, deadlines and academic information.</small></span><input type="checkbox" id="prefAcademic" checked></label>
 <label class="preference-row"><span><strong>Course updates</strong><small>Updates about learning materials and assigned courses.</small></span><input type="checkbox" id="prefCourses" checked></label>
 <label class="preference-row"><span><strong>Payment notifications</strong><small>Subscription, payment submission and payment-status updates.</small></span><input type="checkbox" id="prefPayments" checked></label>
-</div><button class="btn" id="savePreferences" type="button" style="margin-top:18px">Save preferences</button><div id="preferencesMessage" class="message" role="status" aria-live="polite"></div></section>
-<section class="section"><h3>Learning preferences</h3><p class="panel-sub">Document access and reading options will be managed here as SomForge's protected learning library is introduced. Downloaded protected documents will be handled separately from these account preferences.</p></section>
-<section class="section"><h3>Account information</h3><p class="panel-sub">Your registered name, email address and academic year are maintained by the SomForge administration team. Contact an administrator if any of these details need correction.</p><a class="action-link" href="account.html" style="margin-top:14px">View account information&nbsp; →</a></section>
-<section class="section"><h3>Security guidance</h3><p class="panel-sub">Never share your password or verification codes. Sign out when using a shared computer. If you suspect someone else has accessed your account, change your password as soon as possible.</p></section><footer style="padding-top:24px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">© SOMFORGE · Student learning portal</footer></main></div>
+</div><button class="btn" id="savePreferences" type="button" style="margin-top:18px">Save preferences</button><div id="preferencesMessage" class="message" role="status" aria-live="polite"></div></section></div>
+<div id="settings-learning" class="settings-panel" hidden><section class="section"><h3>Learning preferences</h3><p class="panel-sub">SomForge is preparing a protected learning library. Document viewing, download and reading preferences will appear here when that feature is introduced.</p><div class="notice" style="margin-top:18px">Protected course documents will have their own access controls. These will not be controlled by your account password.</div></section></div>
+<div id="settings-account" class="settings-panel" hidden><section class="section"><h3>Account information</h3><p class="panel-sub">Your registered name, email address and academic year are maintained by the SomForge administration team. Contact an administrator if any of these details need correction.</p><a class="action-link" href="account.html" style="margin-top:14px">View account information&nbsp; →</a></section></div>
+</section>
+<footer style="padding-top:24px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">© SOMFORGE · Student learning portal</footer></main></div>
 <script>
 
 const SUPABASE_URL="https://dfgaywdtxpajsqitaszy.supabase.co";
@@ -171,5 +200,34 @@ document.getElementById("savePreferences").addEventListener("click",async()=>{
 });
 loadPreferences();
 
+
+const settingsLabels={
+ security:{title:"Security and sign-in",description:"Manage your password and keep your SomForge account secure."},
+ notifications:{title:"Notifications",description:"Choose the academic, course and payment updates you want to receive."},
+ learning:{title:"Learning preferences",description:"Preferences for accessing and using your learning materials."},
+ account:{title:"Account information",description:"Review your registered details and learn how to request corrections."}
+};
+function openSettingsCategory(category){
+ const config=settingsLabels[category];if(!config)return;
+ document.getElementById("settingsOverview").hidden=true;
+ document.getElementById("settingsDetail").hidden=false;
+ document.querySelectorAll(".settings-panel").forEach(panel=>panel.hidden=true);
+ document.getElementById("settings-"+category).hidden=false;
+ document.getElementById("detailTitle").textContent=config.title;
+ document.getElementById("detailDescription").textContent=config.description;
+ document.getElementById("detailEyebrow").textContent="Account settings";
+ document.getElementById("settingsIntro").querySelector("h2").textContent=config.title;
+ document.getElementById("settingsIntro").querySelector("p").textContent=config.description;
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function showSettingsOverview(){
+ document.getElementById("settingsDetail").hidden=true;
+ document.getElementById("settingsOverview").hidden=false;
+ document.getElementById("settingsIntro").querySelector("h2").textContent="Settings";
+ document.getElementById("settingsIntro").querySelector("p").textContent="Manage your security, notifications and learning preferences from one place.";
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll(".settings-card").forEach(card=>card.addEventListener("click",()=>openSettingsCategory(card.dataset.open)));
+document.getElementById("settingsBack").addEventListener("click",showSettingsOverview);
 </script>
 </body></html>
