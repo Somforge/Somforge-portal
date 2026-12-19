@@ -1461,8 +1461,17 @@ async function renderMaterials(category, panel) {
         if (material.file_url) {
             let fileUrl = material.file_url;
             if (!/^https?:\/\//i.test(fileUrl)) {
+                const filePath = fileUrl.split("?")[0];
+                const extensionMatch = filePath.match(/\\.[a-z0-9]{1,8}$/i);
+                const fileExtension = extensionMatch ? extensionMatch[0] : "";
+                const safeTitle = String(material.title || "SOMFORGE material")
+                    .replace(/[\\\\/:*?"<>|]+/g, "-")
+                    .replace(/\\s+/g, " ")
+                    .trim();
+                const downloadName = (safeTitle || "SOMFORGE material") + fileExtension;
                 const { data: signedData, error: signedError } = await supabaseClient
-                    .storage.from("learning-materials").createSignedUrl(fileUrl, 3600);
+                    .storage.from("learning-materials")
+                    .createSignedUrl(fileUrl, 3600, { download: downloadName });
 
                 if (signedError || !signedData?.signedUrl) {
                     const unavailable = document.createElement("p");
