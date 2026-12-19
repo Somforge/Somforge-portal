@@ -1070,7 +1070,8 @@ async function checkAdmin() {
 
         await loadData();
         await loadContentData();
-        await loadSupplementaryPayments();\n        await loadYearUpgradeAdmin();
+        await loadSupplementaryPayments();
+        // Academic-year changes are self-service; legacy admin review is retired.
 
     } catch (error) {
 
