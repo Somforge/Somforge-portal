@@ -1068,9 +1068,12 @@ async function checkAdmin() {
         loading.style.display = "none";
         adminContent.style.display = "block";
 
-        await loadData();
-        await loadContentData();
-        await loadSupplementaryPayments();
+        // Load independent dashboard sections together instead of waiting for each one.
+        await Promise.all([
+            loadData(),
+            loadContentData(),
+            loadSupplementaryPayments()
+        ]);
         // Academic-year changes are self-service; legacy admin review is retired.
 
     } catch (error) {
