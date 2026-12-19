@@ -120,12 +120,23 @@ async function loadYearUpgradeRequests(user,profile){
   e.preventDefault();const selected=select.value,button=document.getElementById("yearUpgradeSubmit");
   if(!selected){message.textContent="Please choose your academic year.";return;}
   if(selected===profile.year_level){message.textContent="Your account is already set to "+selected+".";return;}
-  button.disabled=true;message.textContent="Updating your academic year…";
-  const {error}=await supabaseClient.rpc("set_my_academic_year",{p_year_level:selected});
-  button.disabled=false;
-  if(error){message.textContent="Could not update your academic year: "+error.message;return;}
-  profile.year_level=selected;document.getElementById("yearLevel").textContent=selected;
-  message.textContent="Your academic year is now "+selected+". Your existing subscription and expiry date have not changed.";
+  button.disabled=true;message.textContent="Saving your academic year…";message.className="message";
+  try{
+   const {error}=await supabaseClient.rpc("set_my_academic_year",{p_year_level:selected});
+   if(error)throw error;
+   const {data:updatedProfile,error:verifyError}=await supabaseClient.from("profiles").select("year_level").eq("id",user.id).single();
+   if(verifyError)throw verifyError;
+   if(updatedProfile?.year_level!==selected)throw new Error("The update was accepted but your profile still shows "+(updatedProfile?.year_level||"no academic year")+". Please try again or contact the administrator.");
+   profile.year_level=updatedProfile.year_level;
+   document.getElementById("yearLevel").textContent=updatedProfile.year_level;
+   select.value=updatedProfile.year_level;
+   message.className="message success";
+   message.textContent="Your academic year is now "+updatedProfile.year_level+". Your existing subscription and expiry date have not changed.";
+  }catch(error){
+   console.error("Academic year update failed:",error);
+   message.className="message error";
+   message.textContent="Could not update your academic year: "+(error.message||"Please check your connection and try again.");
+  }finally{button.disabled=false;}
  });
 }
 \ndocument.getElementById("logoutButton").addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error){alert("Unable to sign out. Please try again.");return;}window.location.href="login.html";});
