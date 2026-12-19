@@ -695,6 +695,7 @@ input,select,textarea{font-size:15px;min-height:42px}
         <a class="active" href="#overview" data-view="overview"><span class="nav-icon">⌂</span>Overview</a>
         <a href="#students" data-view="students"><span class="nav-icon">♙</span>Students</a>
         <a href="#subscriptions" data-view="subscriptions"><span class="nav-icon">▤</span>Subscriptions</a>
+        <a href="#supplementary" data-view="supplementary"><span class="nav-icon">▧</span>Supplementary exams</a>
         <a href="#content" data-view="content"><span class="nav-icon">▣</span>Learning library</a>
         <a href="#clinical" data-view="clinical"><span class="nav-icon">✚</span>Clinical library</a>
     </nav>
@@ -824,6 +825,12 @@ input,select,textarea{font-size:15px;min-height:42px}
             <div class="payment-history-summary" id="paymentHistorySummary" aria-live="polite">Loading payment records…</div>
             <div class="table-wrap"><table><thead><tr><th>Student</th><th>Package / Amount</th><th>Payment details</th><th>Submitted</th><th>Status</th><th>Review</th></tr></thead><tbody id="paymentsTable"><tr><td colspan="6" class="empty">Loading payment history…</td></tr></tbody></table></div>
         </div>
+        </section>
+
+        <section class="admin-view" id="view-supplementary" data-page="supplementary">
+          <div class="page-heading"><span class="panel-kicker">YEAR 3 · BIOCHEMISTRY</span><h1>Supplementary exam payments</h1><p>Review payment proof before approving 14-day access for each selected term. K50 per term.</p></div>
+          <section class="panel"><div class="panel-heading"><div><span class="panel-kicker">PAYMENT REVIEW</span><h2>Supplementary submissions</h2><p>Approvals activate supplementary access only; they do not change ordinary subscriptions.</p></div><button class="btn btn-refresh" id="refreshSupplementaryBtn" type="button">Refresh</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Student</th><th>Subject / Terms</th><th>Amount</th><th>Payment details</th><th>Submitted</th><th>Status / Review</th></tr></thead><tbody id="supplementaryPaymentsTable"><tr><td colspan="6" class="empty">Loading supplementary payments…</td></tr></tbody></table></div></section>
         </section>
 
         <section class="admin-view" id="view-content" data-page="content">
@@ -1061,6 +1068,7 @@ async function checkAdmin() {
 
         await loadData();
         await loadContentData();
+        await loadSupplementaryPayments();
 
     } catch (error) {
 
@@ -1166,6 +1174,33 @@ function updateStatistics() {
     renderSubscriptions();
     renderPaymentSubmissions();
 }
+
+/* SUPPLEMENTARY EXAM PAYMENT REVIEW — separate from ordinary subscriptions */
+let supplementaryPayments = [];
+async function loadSupplementaryPayments(){
+ const body=document.getElementById("supplementaryPaymentsTable");if(!body)return;
+ body.innerHTML='<tr><td colspan="6" class="empty">Loading…</td></tr>';
+ const {data,error}=await supabaseClient.from("supplementary_payment_submissions").select("id,student_id,year_level,terms,amount_zmw,payment_method,sender_phone,transaction_reference,status,admin_note,created_at").order("created_at",{ascending:false});
+ if(error){body.innerHTML='<tr><td colspan="6" class="empty">Could not load supplementary payments.</td></tr>';showMessage("Supplementary payments: "+error.message,"error");return;}
+ supplementaryPayments=data||[];
+ body.innerHTML=supplementaryPayments.length?supplementaryPayments.map(p=>{
+  const s=students.find(x=>x.id===p.student_id),method=p.payment_method==="mtn"?"MTN Money":p.payment_method==="airtel"?"Airtel Money":"Bank transfer";
+  const actions=p.status==="pending"?'<button class="btn btn-approve" onclick="reviewSupplementaryPayment(\''+p.id+'\',true)">Approve</button> <button class="btn btn-suspend" onclick="reviewSupplementaryPayment(\''+p.id+'\',false)">Reject</button>':'<small>'+escapeHTML(p.admin_note||"Reviewed")+'</small>';
+  return '<tr><td><strong>'+escapeHTML(s?.full_name||"Student unavailable")+'</strong><br><small>'+escapeHTML(s?.email||"")+'</small></td><td>Biochemistry<br>'+p.terms.map(t=>"Term "+t).join(", ")+'</td><td><strong>K'+Number(p.amount_zmw)+'</strong></td><td>'+method+(p.sender_phone?'<br>'+escapeHTML(p.sender_phone):"")+'<br>Ref: '+escapeHTML(p.transaction_reference)+'</td><td>'+escapeHTML(formatDate(p.created_at))+'</td><td><span class="badge '+(p.status==="approved"?"active":p.status==="rejected"?"rejected":"pending")+'">'+escapeHTML(p.status)+'</span><br>'+actions+'</td></tr>';
+ }).join(""):'<tr><td colspan="6" class="empty">No supplementary payments submitted yet.</td></tr>';
+}
+async function reviewSupplementaryPayment(id,approve){
+ const p=supplementaryPayments.find(x=>x.id===id);if(!p)return;
+ const s=students.find(x=>x.id===p.student_id);
+ if(approve&&s?.account_status!=="approved"){showMessage("Approve the student's account before activating supplementary access.","error");return;}
+ if(!confirm("After verifying the transaction and WhatsApp screenshot, "+(approve?"approve this supplementary payment and activate 14-day access for the selected term(s)?":"reject this supplementary payment?")))return;
+ const note=prompt(approve?"Optional note for the student:":"Reason for rejection:", "");if(note===null)return;
+ const {error}=await supabaseClient.rpc("admin_review_supplementary_payment",{p_payment_id:id,p_approve:approve,p_note:note.trim()||null});
+ if(error){showMessage("Supplementary review failed: "+error.message,"error");return;}
+ showMessage(approve?"Supplementary access activated for 14 days per selected term.":"Supplementary payment rejected.");
+ await loadSupplementaryPayments();
+}
+document.getElementById("refreshSupplementaryBtn")?.addEventListener("click",loadSupplementaryPayments);
 
 /* PAYMENT SUBMISSIONS */
 function renderPaymentSubmissions() {
