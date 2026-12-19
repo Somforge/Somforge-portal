@@ -695,6 +695,7 @@ input,select,textarea{font-size:15px;min-height:42px}
         <a class="active" href="#overview" data-view="overview"><span class="nav-icon">⌂</span>Overview</a>
         <a href="#students" data-view="students"><span class="nav-icon">♙</span>Students</a>
         <a href="#subscriptions" data-view="subscriptions"><span class="nav-icon">▤</span>Subscriptions</a>
+        <a href="#year-upgrades" data-view="year-upgrades"><span class="nav-icon">⇧</span>Year upgrades</a>
         <a href="#supplementary" data-view="supplementary"><span class="nav-icon">▧</span>Supplementary exams</a>
         <a href="#content" data-view="content"><span class="nav-icon">▣</span>Learning library</a>
         <a href="#clinical" data-view="clinical"><span class="nav-icon">✚</span>Clinical library</a>
@@ -827,6 +828,7 @@ input,select,textarea{font-size:15px;min-height:42px}
         </div>
         </section>
 
+        <section class="admin-view" id="view-year-upgrades" data-page="year-upgrades"><div class="page-heading"><span class="panel-kicker">STUDENT PROGRESSION</span><h1>Year-upgrade requests</h1><p>Approve progression requests while keeping each student on their existing account.</p></div><section class="panel"><div class="panel-heading"><div><h2>Pending and reviewed requests</h2><p>Approval updates the student's academic year on their existing profile.</p></div><button class="btn btn-refresh" id="refreshYearUpgradesBtn" type="button">Refresh</button></div><div class="table-wrap"><table><thead><tr><th>Student</th><th>Current year</th><th>Requested year</th><th>Submitted</th><th>Status</th><th>Review</th></tr></thead><tbody id="yearUpgradeAdminRows"><tr><td colspan="6" class="empty">Loading requests…</td></tr></tbody></table></div></section></section>
         <section class="admin-view" id="view-supplementary" data-page="supplementary">
           <div class="page-heading"><span class="panel-kicker">YEAR 3 · BIOCHEMISTRY</span><h1>Supplementary exam payments</h1><p>Review payment proof before approving 14-day access for each selected term. K50 per term.</p></div>
           <section class="panel"><div class="panel-heading"><div><span class="panel-kicker">PAYMENT REVIEW</span><h2>Supplementary submissions</h2><p>Approvals activate supplementary access only; they do not change ordinary subscriptions.</p></div><button class="btn btn-refresh" id="refreshSupplementaryBtn" type="button">Refresh</button></div>
@@ -1068,7 +1070,7 @@ async function checkAdmin() {
 
         await loadData();
         await loadContentData();
-        await loadSupplementaryPayments();
+        await loadSupplementaryPayments();\n        await loadYearUpgradeAdmin();
 
     } catch (error) {
 
@@ -1175,7 +1177,11 @@ function updateStatistics() {
     renderPaymentSubmissions();
 }
 
-/* SUPPLEMENTARY EXAM PAYMENT REVIEW — separate from ordinary subscriptions */
+let yearUpgradeRequests=[];
+async function loadYearUpgradeAdmin(){const body=document.getElementById("yearUpgradeAdminRows");if(!body)return;body.innerHTML='<tr><td colspan="6" class="empty">Loading…</td></tr>';const {data,error}=await supabaseClient.from("year_upgrade_requests").select("id,student_id,current_year,requested_year,status,created_at,admin_note").order("created_at",{ascending:false});if(error){body.innerHTML='<tr><td colspan="6">Could not load requests.</td></tr>';showMessage("Year-upgrade requests: "+error.message,"error");return;}yearUpgradeRequests=data||[];body.innerHTML=yearUpgradeRequests.length?yearUpgradeRequests.map(r=>{const s=students.find(x=>x.id===r.student_id);return '<tr><td>'+escapeHTML(s?.full_name||s?.email||"Student")+'</td><td>'+r.current_year+'</td><td>'+r.requested_year+'</td><td>'+formatDate(r.created_at)+'</td><td>'+r.status+'</td><td>'+(r.status==="pending"?'<button class="btn" type="button" onclick="reviewYearUpgrade(\''+r.id+'\',true)">Approve</button> <button class="btn" type="button" onclick="reviewYearUpgrade(\''+r.id+'\',false)">Reject</button>':'—')+'</td></tr>';}).join(""):'<tr><td colspan="6" class="empty">No year-upgrade requests.</td></tr>';}
+async function reviewYearUpgrade(id,approve){const note=prompt(approve?"Optional note for the student:":"Reason for rejecting this request:");if(note===null)return;const {error}=await supabaseClient.rpc("admin_review_year_upgrade_request",{p_request_id:id,p_approve:approve,p_note:note.trim()||null});if(error){showMessage("Year-upgrade review failed: "+error.message,"error");return;}showMessage(approve?"Student academic year updated on the existing account.":"Year-upgrade request rejected.");await loadData();await loadYearUpgradeAdmin();}
+document.getElementById("refreshYearUpgradesBtn")?.addEventListener("click",loadYearUpgradeAdmin);
+\n/* SUPPLEMENTARY EXAM PAYMENT REVIEW — separate from ordinary subscriptions */
 let supplementaryPayments = [];
 async function loadSupplementaryPayments(){
  const body=document.getElementById("supplementaryPaymentsTable");if(!body)return;
