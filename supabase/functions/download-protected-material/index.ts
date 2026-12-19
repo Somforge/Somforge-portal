@@ -197,12 +197,17 @@ Deno.serve(async (req: Request) => {
     });
 
     const filename = safeFilename(material.title);
-    return new Response(new Blob([encryptedBytes], { type: "application/pdf" }), {
+    const asciiFilename = filename.normalize("NFKD").replace(/[^\\x20-\\x7E]/g, "_");
+    const outputBuffer = encryptedBytes.buffer.slice(
+      encryptedBytes.byteOffset,
+      encryptedBytes.byteOffset + encryptedBytes.byteLength,
+    ) as ArrayBuffer;
+    return new Response(outputBuffer, {
       status: 200,
       headers: {
         ...corsHeaders,
         "Content-Type": "application/pdf",
-        "Content-Disposition": "attachment; filename=\"" + filename.replace(/"/g, "") + "\"; filename*=UTF-8''" + encodeURIComponent(filename),
+        "Content-Disposition": "attachment; filename=\"" + asciiFilename.replace(/"/g, "") + "\"; filename*=UTF-8''" + encodeURIComponent(filename),
         "X-Document-Password": userPassword,
         "Cache-Control": "private, no-store, max-age=0",
         "Pragma": "no-cache",
