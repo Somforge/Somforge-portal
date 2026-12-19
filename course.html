@@ -1679,7 +1679,7 @@ async function loadCourseNavigation(){
  if(!list||!item||!toggle||typeof supabaseClient==="undefined")return;
  const currentCourseId=new URLSearchParams(location.search).get("id");
  try{
-  const {data:{user},error:userError}=await supabaseClient.auth.getUser();
+  const {data:{session},error:userError}=await supabaseClient.auth.getSession();const user=session?.user;
   if(userError||!user){list.innerHTML='<li><span class="course-nav-loading">Sign in to view courses</span></li>';return;}
   const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("year_level,account_status").eq("id",user.id).single();
   if(profileError||!profile||profile.account_status!=="approved"||!profile.year_level){
