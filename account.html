@@ -101,7 +101,7 @@ body{font-size:15px}
 <div class="detail"><div class="detail-label">Academic year</div><div class="detail-value" id="yearLevel">—</div></div>
 <div class="detail"><div class="detail-label">Account status</div><div class="detail-value" id="accountStatus" aria-live="polite">—</div></div>
 </div></section>
-<section class="panel" id="yearUpgradePanel"><div class="panel-head"><div><h2>Academic year progression</h2><p class="panel-sub">Moving into the next academic year? Request an update to your existing account. You will keep the same email address and password.</p></div></div><form id="yearUpgradeForm"><div class="form-group"><label for="requestedYear">Request progression to</label><select id="requestedYear" required><option value="">Select next academic year</option></select></div><button class="btn" id="yearUpgradeSubmit" type="submit">Submit year-upgrade request</button><p class="message" id="yearUpgradeMessage" role="status"></p></form><div class="table-wrap" style="margin-top:18px"><table><thead><tr><th>Current year</th><th>Requested year</th><th>Submitted</th><th>Status</th><th>Admin note</th></tr></thead><tbody id="yearUpgradeRows"><tr><td colspan="5">Loading requests…</td></tr></tbody></table></div></section>\n<section class="panel"><div class="panel-head"><div><h2>Account management</h2><p class="panel-sub">Manage your learning access and account security from their dedicated pages.</p></div></div>
+<section class="panel" id="yearUpgradePanel"><div class="panel-head"><div><h2>Academic year</h2><p class="panel-sub">Select the academic year you are currently studying. You can change this later using the same account. Your existing subscription remains unchanged and keeps its original expiry date.</p></div></div><form id="yearUpgradeForm"><div class="form-group"><label for="requestedYear">Your academic year</label><select id="requestedYear" required><option value="">Choose your year</option><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option><option>Year 6</option></select></div><button class="btn" id="yearUpgradeSubmit" type="submit">Save academic year</button><p class="message" id="yearUpgradeMessage" role="status"></p></form></section>\n<section class="panel"><div class="panel-head"><div><h2>Account management</h2><p class="panel-sub">Manage your learning access and account security from their dedicated pages.</p></div></div>
 <div class="detail-grid"><div class="detail"><div class="detail-value">Subscription and payments</div><p class="panel-sub">View your current access, renew your plan and review payment submissions.</p><a class="action-link" style="margin-top:14px" href="subscription.html">View subscription&nbsp; →</a></div>
 <div class="detail" id="clinicalAccountAction" hidden><div class="detail-value">Clinical learning</div><p class="panel-sub">Open your year- and site-specific clinical resources.</p><a class="action-link" style="margin-top:14px" href="clinical.html">Open Clinical Library&nbsp; →</a></div><div class="detail"><div class="detail-value">Security and preferences</div><p class="panel-sub">Change your password and manage account security.</p><a class="action-link" style="margin-top:14px" href="settings.html">Open settings&nbsp; →</a></div></div></section>
 <div class="notice">If your name, email address or academic year is incorrect, contact the SOMFORGE administrator so your registered student record can be checked.</div><footer style="padding-top:24px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)">© SOMFORGE · Student learning portal</footer></main></div>
@@ -114,18 +114,19 @@ function formatDate(value){if(!value)return "—";return new Date(value).toLocal
 async function requireUser(){const {data:{user},error}=await supabaseClient.auth.getUser();if(error||!user){window.location.href="login.html";return null;}return user;}
 async function loadStudentName(user){const {data}=await supabaseClient.from("profiles").select("full_name").eq("id",user.id).single();const name=data?.full_name||"Student";document.getElementById("topName").textContent=name;document.getElementById("sideName").textContent=name;return name;}
 async function loadYearUpgradeRequests(user,profile){
- const panel=document.getElementById("yearUpgradePanel"),select=document.getElementById("requestedYear"),rows=document.getElementById("yearUpgradeRows"),form=document.getElementById("yearUpgradeForm");
- const next={"Year 2":"Year 3","Year 3":"Year 4","Year 4":"Year 5","Year 5":"Year 6"}[profile.year_level];
- if(!next){panel.hidden=true;return;}
- select.innerHTML='<option value="'+next+'">'+next+'</option>';
- const {data,error}=await supabaseClient.from("year_upgrade_requests").select("id,current_year,requested_year,status,admin_note,created_at").eq("student_id",user.id).order("created_at",{ascending:false});
- if(error){rows.innerHTML='<tr><td colspan="5">Could not load requests.</td></tr>';return;}
- rows.innerHTML=data?.length?data.map(r=>'<tr><td>'+r.current_year+'</td><td>'+r.requested_year+'</td><td>'+formatDate(r.created_at)+'</td><td>'+r.status+'</td><td>'+((r.admin_note||"—").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])))+'</td></tr>').join(""):'<tr><td colspan="5">No year-upgrade requests yet.</td></tr>';
- const pending=data?.some(r=>r.status==="pending");
- if(pending){form.hidden=true;return;}
- form.addEventListener("submit",async e=>{e.preventDefault();const btn=document.getElementById("yearUpgradeSubmit"),msg=document.getElementById("yearUpgradeMessage");btn.disabled=true;msg.textContent="Submitting request…";
- const {error:insertError}=await supabaseClient.from("year_upgrade_requests").insert({student_id:user.id,current_year:profile.year_level,requested_year:next});
- btn.disabled=false;if(insertError){msg.textContent=insertError.message;return;}msg.textContent="Request submitted. The administrator must approve it before your academic year changes.";await loadYearUpgradeRequests(user,profile);});
+ const select=document.getElementById("requestedYear"),form=document.getElementById("yearUpgradeForm"),message=document.getElementById("yearUpgradeMessage");
+ select.value=profile.year_level||"";
+ form.addEventListener("submit",async e=>{
+  e.preventDefault();const selected=select.value,button=document.getElementById("yearUpgradeSubmit");
+  if(!selected){message.textContent="Please choose your academic year.";return;}
+  if(selected===profile.year_level){message.textContent="Your account is already set to "+selected+".";return;}
+  button.disabled=true;message.textContent="Updating your academic year…";
+  const {error}=await supabaseClient.rpc("set_my_academic_year",{p_year_level:selected});
+  button.disabled=false;
+  if(error){message.textContent="Could not update your academic year: "+error.message;return;}
+  profile.year_level=selected;document.getElementById("yearLevel").textContent=selected;
+  message.textContent="Your academic year is now "+selected+". Your existing subscription and expiry date have not changed.";
+ });
 }
 \ndocument.getElementById("logoutButton").addEventListener("click",async()=>{const {error}=await supabaseClient.auth.signOut();if(error){alert("Unable to sign out. Please try again.");return;}window.location.href="login.html";});
 
