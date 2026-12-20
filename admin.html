@@ -2237,8 +2237,6 @@ async function saveAssignmentDraft(event) {
     const {data:{user}} = await supabaseClient.auth.getUser();
     const {error} = await supabaseClient.from("course_assignments").insert({
       source_material_id:source.id,course_id:source.course_id,year_level:source.year_level,term:source.term,
-      quiz_type:quizType,exam_year:quizType==="examination"?examYear:null,
-      exam_programme:quizType==="examination"?examProgramme:null,exam_paper_name:quizType==="examination"?examPaperName:null,
       title:document.getElementById("assignmentTitle").value.trim() || assignmentFile.name,
       assignment_file_path:assignmentPath,solutions_file_path:solutionPath,
       deadline_at:deadline.toISOString(),solutions_release_at:release ? release.toISOString() : null,
