@@ -1536,7 +1536,7 @@ async function loadTermMaterials() {
 
     const { data: quizzes, error: quizError } = await supabaseClient
         .from("topic_quizzes")
-        .select("id,title,instructions,time_limit_seconds,max_attempts,available_from,available_until,status")
+        .select("id,title,instructions,time_limit_seconds,max_attempts,available_from,available_until,status,quiz_type,exam_year,exam_programme,exam_paper_name")
         .eq("course_id", currentCourse.id)
         .eq("term", currentTerm)
         .eq("status", "published")
@@ -1639,12 +1639,20 @@ async function renderTopicQuizzes(panel) {
     list.className = "material-list";
     panel.appendChild(list);
     const query = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
-    const quizzes = currentQuizzes.filter(q => !query || [q.title || "", q.instructions || ""].join(" ").toLowerCase().includes(query));
+    const quizzes = currentQuizzes.filter(q => !query || [q.title || "", q.instructions || "", q.exam_programme || "", q.exam_paper_name || ""].join(" ").toLowerCase().includes(query));
+    const topicalQuizzes = quizzes.filter(q => q.quiz_type !== "examination");
+    const examinationQuizzes = quizzes.filter(q => q.quiz_type === "examination");
     if (!quizzes.length) {
         showMessage(list, "No published quizzes are available for this semester yet.");
         return;
     }
-    for (const quiz of quizzes) {
+    const groups = [{title:"Topical Quizzes",description:"Shorter quizzes based on individual lecture topics.",items:topicalQuizzes},{title:"Examination Practice",description:"Complete Section A past-paper simulations, in the original question order.",items:examinationQuizzes}];
+    for (const group of groups) {
+        if (!group.items.length) continue;
+        const groupHeading = document.createElement("h3"); groupHeading.textContent = group.title; groupHeading.className = "quiz-group-heading";
+        const groupDescription = document.createElement("p"); groupDescription.textContent = group.description; groupDescription.className = "material-meta";
+        list.append(groupHeading, groupDescription);
+        for (const quiz of group.items) {
         const card = document.createElement("article");
         card.className = "material-card";
         const info = document.createElement("div");
@@ -1656,6 +1664,7 @@ async function renderTopicQuizzes(panel) {
         const meta = document.createElement("div");
         meta.className = "material-meta";
         meta.textContent = Math.round((quiz.time_limit_seconds || 900) / 60) + " minutes · " + (quiz.max_attempts || 1) + " permitted attempt(s)";
+        if (quiz.quiz_type === "examination") meta.textContent = [quiz.exam_year, quiz.exam_programme, quiz.exam_paper_name, meta.textContent].filter(Boolean).join(" · ");
         info.append(title, description, meta);
         const { data: previousAttempt, error: attemptLookupError } = await supabaseClient
             .from("quiz_attempts")
@@ -1707,6 +1716,7 @@ async function renderTopicQuizzes(panel) {
             card.append(info, button);
         }
         list.appendChild(card);
+        }
     }
 }
 
@@ -1726,7 +1736,7 @@ async function beginTopicQuiz(quiz, card, startButton) {
     area.className = "topic-quiz-player";
     card.replaceChildren(area);
     const heading = document.createElement("h3");
-    heading.textContent = data.quiz.title;
+    heading.textContent = data.quiz.quiz_type === "examination" ? [data.quiz.exam_year, data.quiz.exam_programme, data.quiz.exam_paper_name].filter(Boolean).join(" · ") : data.quiz.title;
     const status = document.createElement("div");
     status.className = "quiz-timer";
     status.setAttribute("aria-live", "polite");
