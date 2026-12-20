@@ -1642,6 +1642,7 @@ async function renderTopicQuizzes(panel) {
     const quizzes = currentQuizzes.filter(q => !query || [q.title || "", q.instructions || "", q.exam_programme || "", q.exam_paper_name || ""].join(" ").toLowerCase().includes(query));
     const topicalQuizzes = quizzes.filter(q => q.quiz_type !== "examination");
     const examinationQuizzes = quizzes.filter(q => q.quiz_type === "examination");
+    examinationQuizzes.sort((a,b)=>(Number(b.exam_year)||0)-(Number(a.exam_year)||0)||String(a.exam_programme||"").localeCompare(String(b.exam_programme||""))||String(a.exam_paper_name||"").localeCompare(String(b.exam_paper_name||"")));
     if (!quizzes.length) {
         showMessage(list, "No published quizzes are available for this semester yet.");
         return;
