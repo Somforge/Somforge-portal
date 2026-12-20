@@ -996,6 +996,16 @@ body{font-size:16px}
  .term-card p{font-size:14px}
 }
 
+
+.guidance-document{margin-top:18px;padding:24px;background:#fbfcfd;border:1px solid #dce5eb;border-radius:14px;color:#263746;line-height:1.7}
+.guidance-byline{font-size:.86rem;color:#607486;font-weight:600;margin:0 0 20px}
+.guidance-section{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid #e3eaf0}
+.guidance-section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
+.guidance-section h4{font-size:1.08rem;color:#12344a;margin:0 0 10px}
+.guidance-section p{margin:0 0 10px;white-space:normal}
+.guidance-section ul{margin:8px 0 0;padding-left:22px}
+.guidance-section li{margin:0 0 7px}
+
 </style>
 <style id="somforge-readability-refinement">
 /* SomForge readability refinement */
@@ -1699,6 +1709,84 @@ async function renderMaterials(category, panel) {
         }
 
         card.appendChild(info);
+
+        if (category === "course_guidance") {
+            const actions = document.createElement("div");
+            actions.className = "material-actions";
+
+            if (!studentHasActiveSubscription) {
+                const locked = document.createElement("button");
+                locked.type = "button";
+                locked.className = "material-button material-locked";
+                locked.disabled = true;
+                locked.textContent = "🔒 Read guidance locked";
+                locked.setAttribute("aria-label", "Course guidance is locked. An active SomForge subscription is required.");
+                actions.appendChild(locked);
+                card.appendChild(actions);
+            } else {
+                const { data: guidance, error: guidanceError } = await supabaseClient
+                    .from("course_guidance_documents")
+                    .select("author,content")
+                    .eq("learning_material_id", material.id)
+                    .eq("published", true)
+                    .maybeSingle();
+
+                if (guidanceError || !guidance) {
+                    const unavailable = document.createElement("p");
+                    unavailable.className = "material-meta";
+                    unavailable.textContent = "This guidance document is temporarily unavailable. Please contact the course administrator.";
+                    card.appendChild(unavailable);
+                } else {
+                    const readButton = document.createElement("button");
+                    readButton.type = "button";
+                    readButton.className = "material-button";
+                    readButton.textContent = "Read guidance";
+
+                    const documentPanel = document.createElement("div");
+                    documentPanel.className = "guidance-document";
+                    documentPanel.hidden = true;
+
+                    const byline = document.createElement("p");
+                    byline.className = "guidance-byline";
+                    byline.textContent = "Prepared by " + (guidance.author || "SomForge");
+                    documentPanel.appendChild(byline);
+
+                    (Array.isArray(guidance.content) ? guidance.content : []).forEach(section => {
+                        const sectionNode = document.createElement("section");
+                        sectionNode.className = "guidance-section";
+                        const sectionHeading = document.createElement("h4");
+                        sectionHeading.textContent = section.heading || "";
+                        sectionNode.appendChild(sectionHeading);
+                        (Array.isArray(section.paragraphs) ? section.paragraphs : []).forEach(paragraphText => {
+                            const paragraph = document.createElement("p");
+                            paragraph.textContent = paragraphText;
+                            sectionNode.appendChild(paragraph);
+                        });
+                        if (Array.isArray(section.bullets) && section.bullets.length) {
+                            const bulletList = document.createElement("ul");
+                            section.bullets.forEach(item => {
+                                const bullet = document.createElement("li");
+                                bullet.textContent = item;
+                                bulletList.appendChild(bullet);
+                            });
+                            sectionNode.appendChild(bulletList);
+                        }
+                        documentPanel.appendChild(sectionNode);
+                    });
+
+                    readButton.addEventListener("click", () => {
+                        const opening = documentPanel.hidden;
+                        documentPanel.hidden = !opening;
+                        readButton.textContent = opening ? "Close guidance" : "Read guidance";
+                    });
+                    actions.appendChild(readButton);
+                    card.appendChild(actions);
+                    card.appendChild(documentPanel);
+                }
+            }
+            list.appendChild(card);
+            continue;
+        }
 
         if (material.file_url && !studentHasActiveSubscription) {
             const actions = document.createElement("div");
