@@ -1632,9 +1632,12 @@ async function renderMaterials(category, panel) {
                 .replace(/\b(?:part|pt)\s*[-:#]?\s*\d+\b/i, "")
                 .replace(/\s*[-–—|:]?\s*somforge\s*$/i, "")
                 .replace(/[\s\-–—|:]+$/g, "")
-                .trim();
+                .trim()
+                .toLocaleLowerCase()
+                // Treat common topic abbreviations as the same topic.
+                .replace(/\bmetab\b/g, "metabolism");
             return {
-                topic: topic.toLocaleLowerCase(),
+                topic,
                 part: partMatch ? Number(partMatch[1]) : Number.MAX_SAFE_INTEGER,
                 title: title.toLocaleLowerCase()
             };
