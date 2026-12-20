@@ -952,7 +952,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                 <button class="publish-btn" id="saveQuizDraft" type="submit">Save quiz as draft</button>
                 <p id="quizStatus" class="upload-status" role="status"></p>
               </form>
-              <div class="library-panel"><div class="library-heading"><div><h3>Quiz review queue</h3><p id="quizCount">Loading…</p></div><button class="btn btn-refresh" id="refreshQuizzes" type="button">Refresh</button></div><div id="quizDraftList" class="materials-list"><p class="empty">Loading quizzes…</p></div></div>
+              <div class="library-panel"><div class="library-heading"><div><h3>Quiz review queue</h3><p id="quizCount">Loading…</p></div><button class="btn btn-refresh" id="refreshQuizzes" type="button">Refresh</button></div><div id="quizDraftList" class="materials-list"><p class="empty">Loading quizzes…</p></div><div id="quizReviewDetails" class="library-panel" style="margin-top:18px"></div></div>
             </div>
           </div>
         </section>
@@ -2097,21 +2097,18 @@ function sourceLabel(id) {
   const source = assessmentSources.find(x => x.id === id);
   return source ? source.title : "Source document unavailable";
 }
+
 function renderAssessmentAssignments() {
-  const list = document.getElementById("assignmentDraftList");
-  if (!list) return;
-  const count = document.getElementById("assignmentCount");
-  if (count) count.textContent = assessmentAssignments.length + " assignment(s)";
-  if (!assessmentAssignments.length) { list.innerHTML = '<p class="empty">No assignment drafts yet. Create one from a lecture document.</p>'; return; }
-  list.innerHTML = assessmentAssignments.map(a => '<article class="assessment-row"><h4>' + escapeHTML(a.title) + '</h4><p class="assessment-meta">' + escapeHTML(a.year_level) + ' · Semester ' + escapeHTML(a.term) + '<br>Source: ' + escapeHTML(sourceLabel(a.source_material_id)) + '<br>Deadline: ' + escapeHTML(a.deadline_at ? new Date(a.deadline_at).toLocaleString() : "Not set") + '<br>Solutions release: ' + escapeHTML(a.solutions_release_at ? new Date(a.solutions_release_at).toLocaleString() : "Not scheduled") + '</p><p style="margin-top:9px"><span class="assessment-status ' + escapeHTML(a.status) + '">' + escapeHTML(a.status) + '</span></p><div class="assessment-actions">' + (a.status === "draft" ? '<button class="publish-assessment" type="button" onclick="setAssignmentStatus(\'' + a.id + '\',\'published\')">Approve &amp; publish</button>' : '<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\'' + a.id + '\',\'draft\')">Unpublish</button>') + '<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\'' + a.id + '\',\'archived\')">Archive</button></div></article>').join("");
+  const list=document.getElementById("assignmentDraftList");if(!list)return;
+  const count=document.getElementById("assignmentCount");if(count)count.textContent=assessmentAssignments.length+" assignment(s)";
+  if(!assessmentAssignments.length){list.innerHTML='<p class="empty">No assignment drafts yet. Create one from a lecture document.</p>';return;}
+  list.innerHTML=assessmentAssignments.map(a=>'<article class="assessment-row"><h4>'+escapeHTML(a.title)+'</h4><p class="assessment-meta">'+escapeHTML(a.year_level)+' · Semester '+escapeHTML(a.term)+'<br>Source: '+escapeHTML(sourceLabel(a.source_material_id))+'<br>Deadline: '+escapeHTML(a.deadline_at?new Date(a.deadline_at).toLocaleString():"Not set")+'<br>Solutions release: '+escapeHTML(a.solutions_release_at?new Date(a.solutions_release_at).toLocaleString():"Not scheduled")+'</p><p style="margin-top:9px"><span class="assessment-status '+escapeHTML(a.status)+'">'+escapeHTML(a.status)+'</span></p><div class="assessment-actions"><button class="archive-assessment" type="button" onclick="openAssessmentFile(\\''+a.assignment_file_path+'\\')">Open assignment PDF</button>'+(a.solutions_file_path?'<button class="archive-assessment" type="button" onclick="openAssessmentFile(\\''+a.solutions_file_path+'\\')">Review solutions PDF</button>':'')+(a.status==="draft"?'<button class="publish-assessment" type="button" onclick="setAssignmentStatus(\\''+a.id+'\\',\\'published\\')">Approve &amp; publish</button>':'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\\''+a.id+'\\',\\'draft\\')">Unpublish</button>')+'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\\''+a.id+'\\',\\'archived\\')">Archive</button></div></article>').join("");
 }
 function renderAssessmentQuizzes() {
-  const list = document.getElementById("quizDraftList");
-  if (!list) return;
-  const count = document.getElementById("quizCount");
-  if (count) count.textContent = assessmentQuizzes.length + " quiz(zes)";
-  if (!assessmentQuizzes.length) { list.innerHTML = '<p class="empty">No quiz drafts yet. Create a quiz from a lecture document.</p>'; return; }
-  list.innerHTML = assessmentQuizzes.map(q => '<article class="assessment-row"><h4>' + escapeHTML(q.title) + '</h4><p class="assessment-meta">' + escapeHTML(q.year_level) + ' · Semester ' + escapeHTML(q.term) + '<br>Source: ' + escapeHTML(sourceLabel(q.source_material_id)) + '<br>Time limit: ' + escapeHTML(q.time_limit_seconds ? Math.round(q.time_limit_seconds/60) + " minutes" : "No limit") + ' · Attempts: ' + escapeHTML(q.max_attempts) + '</p><p style="margin-top:9px"><span class="assessment-status ' + escapeHTML(q.status) + '">' + escapeHTML(q.status) + '</span></p><div class="assessment-actions">' + (q.status === "draft" ? '<button class="publish-assessment" type="button" onclick="setQuizStatus(\'' + q.id + '\',\'published\')">Approve &amp; publish</button>' : '<button class="archive-assessment" type="button" onclick="setQuizStatus(\'' + q.id + '\',\'draft\')">Unpublish</button>') + '<button class="archive-assessment" type="button" onclick="setQuizStatus(\'' + q.id + '\',\'archived\')">Archive</button></div></article>').join("");
+  const list=document.getElementById("quizDraftList");if(!list)return;
+  const count=document.getElementById("quizCount");if(count)count.textContent=assessmentQuizzes.length+" quiz(zes)";
+  if(!assessmentQuizzes.length){list.innerHTML='<p class="empty">No quiz drafts yet. Create a quiz from a lecture document.</p>';return;}
+  list.innerHTML=assessmentQuizzes.map(q=>'<article class="assessment-row"><h4>'+escapeHTML(q.title)+'</h4><p class="assessment-meta">'+escapeHTML(q.year_level)+' · Semester '+escapeHTML(q.term)+'<br>Source: '+escapeHTML(sourceLabel(q.source_material_id))+'<br>Time limit: '+escapeHTML(q.time_limit_seconds?Math.round(q.time_limit_seconds/60)+" minutes":"No limit")+' · Attempts: '+escapeHTML(q.max_attempts)+'</p><p style="margin-top:9px"><span class="assessment-status '+escapeHTML(q.status)+'">'+escapeHTML(q.status)+'</span></p><div class="assessment-actions"><button class="archive-assessment" type="button" onclick="reviewQuizQuestions(\\''+q.id+'\\')">Review / edit questions</button>'+(q.status==="draft"?'<button class="publish-assessment" type="button" onclick="setQuizStatus(\\''+q.id+'\\',\\'published\\')">Approve &amp; publish</button>':'<button class="archive-assessment" type="button" onclick="setQuizStatus(\\''+q.id+'\\',\\'draft\\')">Unpublish</button>')+'<button class="archive-assessment" type="button" onclick="setQuizStatus(\\''+q.id+'\\',\\'archived\\')">Archive</button></div></article>').join("");
 }
 function addQuizQuestionCard() {
   const container = document.getElementById("quizQuestionBuilder");
@@ -2222,6 +2219,38 @@ async function saveQuizDraft(event) {
     if(quizId)await supabaseClient.from("topic_quizzes").delete().eq("id",quizId);
     status.textContent="Could not save quiz: "+error.message;
   }finally{button.disabled=false;}
+}
+
+async function openAssessmentFile(path) {
+  const {data,error}=await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrl(path,600);
+  if(error){showMessage("Could not open assessment file: "+error.message,"error");return;}
+  window.open(data.signedUrl,"_blank","noopener");
+}
+async function reviewQuizQuestions(quizId) {
+  const panel=document.getElementById("quizReviewDetails");if(!panel)return;
+  panel.innerHTML='<p class="empty">Loading question review…</p>';
+  const {data:questions,error}=await supabaseClient.from("quiz_questions").select("*").eq("quiz_id",quizId).order("question_order");
+  if(error){panel.innerHTML='<p class="empty">Could not load questions.</p>';showMessage(error.message,"error");return;}
+  const ids=(questions||[]).map(q=>q.id);
+  const {data:keys,error:keyError}=ids.length?await supabaseClient.from("quiz_answer_keys").select("question_id,correct_option").in("question_id",ids):{data:[],error:null};
+  if(keyError){showMessage(keyError.message,"error");return;}
+  const quiz=assessmentQuizzes.find(x=>x.id===quizId),keyMap=new Map((keys||[]).map(k=>[k.question_id,k.correct_option]));
+  panel.innerHTML='<div class="panel-heading"><div><span class="panel-kicker">ADMIN QUESTION REVIEW</span><h2>'+escapeHTML(quiz?.title||"Quiz questions")+'</h2><p>Edit wording, options, correct answers and explanations. Answer keys remain private.</p></div><button type="button" class="btn btn-refresh" onclick="document.getElementById(\\'quizReviewDetails\\').innerHTML=\\'\\'">Close review</button></div>'+(questions||[]).map((q,i)=>{
+    const opts=Array.isArray(q.options)?q.options:[];
+    return '<form class="question-card reviewed-question" data-question-id="'+q.id+'" onsubmit="saveReviewedQuestion(event)"><div class="question-card-head"><strong>Question '+(i+1)+'</strong><span class="assessment-status">Protected answer key</span></div><label>Question text</label><textarea name="question_text" rows="3" required>'+escapeHTML(q.question_text)+'</textarea><div class="question-options">'+["A","B","C","D"].map((letter,index)=>'<div><label>Option '+letter+'</label><input name="option_'+letter+'" value="'+escapeHTML(opts[index]||"")+'" required></div>').join("")+'</div><label>Correct answer</label><select name="correct_option">'+["A","B","C","D"].map(letter=>'<option value="'+letter+'" '+(keyMap.get(q.id)===letter?"selected":"")+'>'+letter+'</option>').join("")+'</select><label>Explanation</label><textarea name="explanation" rows="2">'+escapeHTML(q.explanation||"")+'</textarea><button class="publish-btn" type="submit">Save question changes</button></form>';
+  }).join("");
+  panel.scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function saveReviewedQuestion(event) {
+  event.preventDefault();const form=event.currentTarget,id=form.dataset.questionId;
+  const value=name=>form.elements.namedItem(name).value.trim();
+  const options=["A","B","C","D"].map(letter=>value("option_"+letter));
+  if(options.some(x=>!x)){showMessage("All four options are required.","error");return;}
+  const {error}=await supabaseClient.from("quiz_questions").update({question_text:value("question_text"),options,explanation:value("explanation")||null}).eq("id",id);
+  if(error){showMessage("Question update failed: "+error.message,"error");return;}
+  const {error:keyError}=await supabaseClient.from("quiz_answer_keys").update({correct_option:value("correct_option"),updated_at:new Date().toISOString()}).eq("question_id",id);
+  if(keyError){showMessage("Question saved, but answer key update failed: "+keyError.message,"error");return;}
+  showMessage("Question and protected answer key updated.");
 }
 async function setQuizStatus(id,status) {
   const quiz=assessmentQuizzes.find(x=>x.id===id);if(!quiz)return;
