@@ -414,6 +414,25 @@ td small{font-size:12px}
  .material-row p{font-size:12px}
 }
 
+
+/* Assessment source inventory */
+.assessment-source-tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.assessment-source-tools .search{width:250px}
+.assessment-source-count{font-size:12px;color:var(--admin-muted);margin:-7px 0 13px}
+.assessment-source-list{display:grid;gap:10px}
+.assessment-source-row{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:16px;border:1px solid var(--admin-line);border-radius:8px;background:#fff}
+.assessment-source-main{min-width:0}
+.assessment-source-main h3{font-size:15px;color:var(--admin-ink);margin-bottom:5px}
+.assessment-source-main>p{font-size:12px;color:var(--admin-muted)}
+.assessment-source-status{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.assessment-source-status span{font-size:11px;font-weight:700;padding:5px 8px;border-radius:4px}
+.assessment-source-status .has-assessment{background:#e8f3ec;color:#276746}
+.assessment-source-status .needs-assessment{background:#fbf0dc;color:#8b641f}
+.assessment-source-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto}
+.assessment-source-actions button{border:0;border-radius:5px;padding:9px 11px;font-size:11px;font-weight:700;cursor:pointer;background:#f4ece0;color:#725b36}
+.assessment-source-actions button:hover{background:#e9ddc9}
+@media(max-width:700px){.assessment-source-row{align-items:flex-start;flex-direction:column}.assessment-source-actions{justify-content:flex-start}.assessment-source-tools{width:100%}.assessment-source-tools .search{width:100%}}
+
 /* SOMFORGE ADMIN — refined workspace layout */
 :root{
  --admin-ink:#14263a;--admin-paper:#f5f2eb;--admin-card:#fffefa;
@@ -913,7 +932,7 @@ input,select,textarea{font-size:15px;min-height:42px}
 
         <section class="admin-view" id="view-assessments" data-page="assessments">
           <div class="page-heading"><span class="panel-kicker">ASSESSMENT WORKSPACE</span><h1>Assignments &amp; quizzes</h1><p>Prepare, review and approve assessment drafts before students can access them. Drafts remain private until you publish them.</p></div>
-          <div class="assessment-notice"><strong>Admin review required</strong><span>AI-generated assessments are saved privately as drafts. Review the assignment, worked solutions and every MCQ before publishing. PDF lectures up to 22 MB are supported.</span></div><div class="assessment-generate-bar"><div><span class="panel-kicker">AI LECTURE PROCESSING</span><h3>Generate assessment drafts from a lecture</h3><p>Select a SomForge Notes PDF. The system prepares a separate assignment PDF, worked-solutions PDF and topic quiz for review.</p></div><div class="assessment-generate-controls"><select id="aiAssessmentSource"><option value="">Choose a lecture PDF</option></select><button class="publish-btn" id="generateAssessmentDrafts" type="button">Generate drafts</button><p id="aiGenerationStatus" class="upload-status" role="status"></p></div></div>
+          <div class="assessment-notice"><strong>Admin review required</strong><span>Use this tracker to find lecture documents that still need an assignment or topic quiz. Open the stored lecture, prepare your assessment drafts, then review and publish them here. All unpublished drafts remain private.</span></div><section class="panel assessment-source-panel"><div class="panel-heading"><div><span class="panel-kicker">EXISTING LECTURE DOCUMENTS</span><h2>Assessment preparation queue</h2><p>Every uploaded SomForge Notes document is listed here, with its assignment and quiz status.</p></div><div class="assessment-source-tools"><input id="assessmentSourceSearch" class="search" type="search" placeholder="Search lecture documents…"><button class="btn btn-refresh" id="refreshAssessmentSources" type="button">Refresh list</button></div></div><p id="assessmentSourceCount" class="assessment-source-count">Loading lecture documents…</p><div id="assessmentSourceList" class="assessment-source-list"><p class="empty">Loading lecture documents…</p></div></section>
           <div class="assessment-tabs" role="tablist" aria-label="Assessment sections">
             <button type="button" class="assessment-tab active" data-assessment-tab="assignments">Assignments</button>
             <button type="button" class="assessment-tab" data-assessment-tab="quizzes">Topic quizzes</button>
@@ -2082,7 +2101,7 @@ async function loadAssessmentData() {
   if (assignmentList) assignmentList.innerHTML = '<p class="empty">Loading assignments…</p>';
   if (quizList) quizList.innerHTML = '<p class="empty">Loading quizzes…</p>';
   const [sources, assignments, quizzes] = await Promise.all([
-    supabaseClient.from("learning_materials").select("id,title,year_level,course_id,term,content_category").eq("content_category","course_document").order("created_at",{ascending:false}),
+    supabaseClient.from("learning_materials").select("id,title,file_url,year_level,course_id,term,content_category,created_at").eq("content_category","course_document").order("created_at",{ascending:false}),
     supabaseClient.from("course_assignments").select("*").order("created_at",{ascending:false}),
     supabaseClient.from("topic_quizzes").select("*").order("created_at",{ascending:false})
   ]);
@@ -2092,12 +2111,39 @@ async function loadAssessmentData() {
   assessmentAssignments = assignments.data || [];
   assessmentQuizzes = quizzes.data || [];
   assessmentSourceOptions();
+  renderAssessmentSourceQueue();
   renderAssessmentAssignments();
   renderAssessmentQuizzes();
 }
 function sourceLabel(id) {
   const source = assessmentSources.find(x => x.id === id);
   return source ? source.title : "Source document unavailable";
+}
+
+function renderAssessmentSourceQueue() {
+  const list=document.getElementById("assessmentSourceList");
+  const count=document.getElementById("assessmentSourceCount");
+  if(!list)return;
+  const query=(document.getElementById("assessmentSourceSearch")?.value||"").trim().toLowerCase();
+  const rows=assessmentSources.filter(source=>[source.title,source.year_level,"Semester "+source.term].join(" ").toLowerCase().includes(query));
+  if(count)count.textContent=rows.length+" of "+assessmentSources.length+" lecture document(s)";
+  if(!rows.length){list.innerHTML='<p class="empty">No matching lecture documents.</p>';return;}
+  list.innerHTML=rows.map(source=>{
+    const assignments=assessmentAssignments.filter(item=>item.source_material_id===source.id);
+    const quizzes=assessmentQuizzes.filter(item=>item.source_material_id===source.id);
+    const assignmentLabel=assignments.length?assignments.length+" assignment(s) · "+assignments.map(x=>x.status).join(", "):"Assignment needed";
+    const quizLabel=quizzes.length?quizzes.length+" quiz(zes) · "+quizzes.map(x=>x.status).join(", "):"Quiz needed";
+    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level)+' · Semester '+escapeHTML(source.term)+'</p><div class="assessment-source-status"><span class="'+(assignments.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(assignmentLabel)+'</span><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" onclick="openAssessmentFile(\''+String(source.file_url||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'")+'\')">Open lecture PDF</button><button type="button" class="archive-assessment" onclick="chooseAssessmentSource(\''+source.id+'\',\'assignments\')">Prepare assignment</button><button type="button" class="archive-assessment" onclick="chooseAssessmentSource(\''+source.id+'\',\'quizzes\')">Prepare quiz</button></div></article>';
+  }).join("");
+}
+function chooseAssessmentSource(sourceId,tab) {
+  const assignmentSelect=document.getElementById("assignmentSource");
+  const quizSelect=document.getElementById("quizSource");
+  if(assignmentSelect&&tab==="assignments")assignmentSelect.value=sourceId;
+  if(quizSelect&&tab==="quizzes")quizSelect.value=sourceId;
+  document.querySelectorAll("[data-assessment-tab]").forEach(button=>button.classList.toggle("active",button.dataset.assessmentTab===tab));
+  document.querySelectorAll(".assessment-view").forEach(view=>view.classList.toggle("active",view.id==="assessment-"+tab));
+  document.getElementById("view-assessments")?.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function assessmentLocalDate(value) {
@@ -2309,7 +2355,8 @@ async function generateAssessmentDrafts(){
  }catch(error){let message=error.message||"Generation failed.";try{if(error.context){const body=await error.context.json();message=body.error||message;}}catch{}status.textContent=message;showMessage("Could not generate drafts: "+message,"error");}
  finally{button.disabled=false;button.textContent="Generate drafts";}
 }
-document.getElementById("generateAssessmentDrafts")?.addEventListener("click",generateAssessmentDrafts);
+document.getElementById("assessmentSourceSearch")?.addEventListener("input",renderAssessmentSourceQueue);
+document.getElementById("refreshAssessmentSources")?.addEventListener("click",loadAssessmentData);
 
 /* CLINICAL RESOURCE MANAGEMENT */
 const clinicalYears=["Year 4","Year 5","Year 6"],clinicalSites=["KTH","NTH","Solwezi","Chingola"];let clinicalResources=[];
