@@ -997,14 +997,14 @@ body{font-size:16px}
 }
 
 
-.guidance-document{margin-top:18px;padding:24px;background:#fbfcfd;border:1px solid #dce5eb;border-radius:14px;color:#263746;line-height:1.7}
-.guidance-byline{font-size:.86rem;color:#607486;font-weight:600;margin:0 0 20px}
-.guidance-section{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid #e3eaf0}
-.guidance-section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
-.guidance-section h4{font-size:1.08rem;color:#12344a;margin:0 0 10px}
-.guidance-section p{margin:0 0 10px;white-space:normal}
+.guidance-document{margin-top:16px;padding:clamp(18px,3vw,28px);background:#fff;border:1px solid #dce5eb;border-left:4px solid #168c91;border-radius:12px;color:#263746;line-height:1.75;max-width:900px}
+.guidance-byline{font-size:13px;color:#607486;font-weight:600;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid #e8eef2}
+.guidance-section{padding:0;margin:0;border:0}
+.guidance-section h4{font-size:18px;line-height:1.4;color:#12344a;margin:0 0 14px;font-weight:700}
+.guidance-section p{font-size:15px;line-height:1.8;margin:0 0 14px;white-space:normal;color:#34495a}
 .guidance-section ul{margin:8px 0 0;padding-left:22px}
-.guidance-section li{margin:0 0 7px}
+.guidance-section li{font-size:15px;line-height:1.7;margin:0 0 9px;color:#34495a}
+@media(max-width:600px){.guidance-document{padding:17px 16px;margin-top:13px}.guidance-section h4{font-size:17px}.guidance-section p,.guidance-section li{font-size:15px;line-height:1.75}}
 
 </style>
 <style id="somforge-readability-refinement">
@@ -1614,6 +1614,21 @@ async function renderMaterials(category, panel) {
 
     // SomForge Notes are grouped by topic and ordered by their numbered parts,
     // independently of upload date. Other categories retain newest-first order.
+    if (category === "course_guidance") {
+        const guidanceOrder = [
+            "Recommended Biochemistry Books",
+            "What to Focus on in Biochemistry",
+            "How to Approach Biochemical Pathways",
+            "Use SomForge Notes, Books and Past Papers",
+            "Mnemonics and Useful Analogies",
+            "Find a Study Environment That Works",
+            "Active Learning and Study Groups",
+            "Set Daily Targets and Stay Flexible",
+            "A Final Word"
+        ];
+        materials.sort((a, b) => guidanceOrder.indexOf(a.title) - guidanceOrder.indexOf(b.title));
+    }
+
     if (category === "past_paper") {
         const getPaperYear = material => {
             const title = String(material.title || "");
