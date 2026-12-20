@@ -1006,6 +1006,21 @@ body{font-size:16px}
 .guidance-section li{font-size:15px;line-height:1.7;margin:0 0 9px;color:#34495a}
 @media(max-width:600px){.guidance-document{padding:17px 16px;margin-top:13px}.guidance-section h4{font-size:17px}.guidance-section p,.guidance-section li{font-size:15px;line-height:1.75}}
 
+/* Course guidance: visual, easy-to-scan learning cards */
+.guidance-document{background:linear-gradient(145deg,#fffdf9,#fff);border:1px solid #e5ddcf;border-top:4px solid #b99558;border-left:1px solid #e5ddcf;box-shadow:0 10px 26px rgba(16,31,49,.055);padding:clamp(18px,3vw,30px)}
+.guidance-byline{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:#8b7046}
+.guidance-section{display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:15px;row-gap:0;padding:19px 0;border-bottom:1px solid #eee8de}
+.guidance-section:last-child{border-bottom:0;padding-bottom:0}
+.guidance-visual{grid-column:1;grid-row:1 / span 4;width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,#f4ead8,#fbf7ef);border:1px solid #e9dcc5;color:#715832;font-size:22px}
+.guidance-section h4,.guidance-section p,.guidance-section ul{grid-column:2}
+.guidance-section h4{font-size:18px;margin:2px 0 9px;color:#172d43}
+.guidance-section p{font-size:15px;line-height:1.75;margin:0 0 10px}
+.guidance-section ul{margin:3px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.guidance-section li{position:relative;padding:9px 12px 9px 28px;margin:0;background:#f8f5ef;border:1px solid #eee7da;border-radius:7px;font-size:14px;line-height:1.6}
+.guidance-section li:before{content:"✓";position:absolute;left:10px;top:9px;color:#947548;font-weight:800}
+@media(max-width:600px){.guidance-section{grid-template-columns:38px minmax(0,1fr);column-gap:11px;padding:16px 0}.guidance-visual{width:36px;height:36px;font-size:19px;border-radius:10px}.guidance-section h4{font-size:17px}.guidance-section p{font-size:14px}.guidance-section li{font-size:14px;padding:8px 9px 8px 25px}}
+
+
 
 .topic-quiz-player{width:100%;display:grid;gap:18px}
 .topic-quiz-player h3{font-family:"Playfair Display",Georgia,serif;font-size:22px;font-weight:500;color:var(--navy)}
@@ -1723,7 +1738,7 @@ async function beginTopicQuiz(quiz, card, startButton) {
         const field = document.createElement("fieldset");
         field.className = "quiz-question";
         const legend = document.createElement("legend");
-        legend.textContent = (index + 1) + ". " + question.question_text;
+        legend.textContent = (index + 1) + ". " + cleanQuizQuestionText(question.question_text);
         field.appendChild(legend);
         question.options.forEach(option => {
             const label = document.createElement("label");
@@ -1796,6 +1811,11 @@ async function beginTopicQuiz(quiz, card, startButton) {
     });
 }
 
+function cleanQuizQuestionText(text) {
+    // Source/year labels remain available in the admin review, not during student attempts or feedback.
+    return String(text || "").replace(/^\\s*\\[[^\\]]+\\]\\s*/, "");
+}
+
 function renderQuizResult(container, result) {
     container.replaceChildren();
     const heading = document.createElement("h3");
@@ -1824,7 +1844,7 @@ function renderQuizResult(container, result) {
         const item = document.createElement("article");
         item.className = "quiz-review-item";
         const question = document.createElement("h4");
-        question.textContent = (index + 1) + ". " + q.question_text;
+        question.textContent = (index + 1) + ". " + cleanQuizQuestionText(q.question_text);
         const outcome = document.createElement("p");
         outcome.className = q.is_correct ? "quiz-correct" : "quiz-incorrect";
         outcome.textContent = q.is_correct ? "Correct" : "Incorrect · Correct answer: " + q.correct_option;
@@ -2026,6 +2046,22 @@ async function renderMaterials(category, panel) {
                     (Array.isArray(guidance.content) ? guidance.content : []).forEach(section => {
                         const sectionNode = document.createElement("section");
                         sectionNode.className = "guidance-section";
+                        const guidanceIcons = {
+                            "Recommended books": "📚",
+                            "Understand the important concepts": "🧬",
+                            "Learn the logic before the details": "🔬",
+                            "Study in a useful order": "📝",
+                            "Make memory aids meaningful": "💡",
+                            "Set up your study environment": "🌿",
+                            "Try the Feynman technique": "🗣️",
+                            "Use realistic daily targets": "🎯",
+                            "Find what works for you": "⚖️"
+                        };
+                        const visual = document.createElement("div");
+                        visual.className = "guidance-visual";
+                        visual.setAttribute("aria-hidden", "true");
+                        visual.textContent = guidanceIcons[section.heading] || "✦";
+                        sectionNode.appendChild(visual);
                         const sectionHeading = document.createElement("h4");
                         sectionHeading.textContent = section.heading || "";
                         sectionNode.appendChild(sectionHeading);
