@@ -1222,6 +1222,7 @@ let currentCourse = null;
 let currentTerm = 1;
 let currentMaterials = [];
 let activeCategory = null;
+let studentHasActiveSubscription = false;
 
 
 /* MOBILE MENU */
@@ -1678,7 +1679,7 @@ async function renderMaterials(category, panel) {
             info.appendChild(description);
         }
 
-        if (material.written_text) {
+        if (material.written_text && studentHasActiveSubscription) {
             const written = document.createElement("div");
             written.className = "written-content";
             written.textContent = material.written_text;
@@ -1694,7 +1695,18 @@ async function renderMaterials(category, panel) {
 
         card.appendChild(info);
 
-        if (material.file_url) {
+        if (material.file_url && !studentHasActiveSubscription) {
+            const actions = document.createElement("div");
+            actions.className = "material-actions";
+            const locked = document.createElement("button");
+            locked.type = "button";
+            locked.className = "material-button material-locked";
+            locked.disabled = true;
+            locked.textContent = "🔒 Download locked";
+            locked.setAttribute("aria-label", "Download locked. An active SomForge subscription is required.");
+            actions.appendChild(locked);
+            card.appendChild(actions);
+        } else if (material.file_url) {
             const storedPath = String(material.file_url).split("?")[0];
             const isPdf = /\.pdf$/i.test(storedPath);
 
@@ -1816,13 +1828,11 @@ async function loadPage() {
         document.getElementById("studentYear").textContent =
             profile.year_level || "Academic year not assigned";
 
-        if (profile.account_status !== "approved") {
-            showMessage(
-                document.getElementById("termGrid"),
+        if (["suspended", "rejected"].includes(profile.account_status)) {
+            showMessage(document.getElementById("termGrid"),
                 profile.account_status === "suspended"
                     ? "Your account has been suspended. Please contact the SOMFORGE administrator for assistance."
-                    : "Your account is awaiting administrator approval."
-            );
+                    : "Your account is not eligible to access the student portal.");
             return;
         }
 
@@ -1888,22 +1898,13 @@ async function loadPage() {
             new Date(sub.end_date) > now
         );
 
-        if (!activeSubscription) {
-            showMessage(
-                document.getElementById("termGrid"),
-                "🔒 Subscription required. This course is visible, but you need an active subscription to access its learning materials. Please contact the SOMFORGE administrator to subscribe."
-            );
-            document.getElementById("categoryGrid").replaceChildren();
-            document.getElementById("categoryHeading").textContent = "Course access locked";
-            document.getElementById("categoryDescription").textContent =
-                "Activate your subscription to access lectures, notes, past papers and other learning materials.";
-            document.getElementById("courseMaterialSearch").hidden = true;
-            return;
-        }
-
+        studentHasActiveSubscription = activeSubscription;
         document.getElementById("courseMaterialSearch").hidden = false;
+        document.getElementById("categoryHeading").textContent = "Course materials";
+        document.getElementById("categoryDescription").textContent = studentHasActiveSubscription
+            ? "Browse your course notes, past papers and learning resources."
+            : "You can browse the available resources. An active subscription unlocks downloads.";
         renderTerms();
-
         await loadTermMaterials();
 
     } catch (error) {
