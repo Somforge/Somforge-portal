@@ -87,7 +87,9 @@ Deno.serve(async (req: Request) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const publishableKey = keyFromEnv("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
-    const serviceKey = keyFromEnv("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
+    // Prefer the legacy JWT service-role key for supabase-js admin calls.
+    // New sb_secret_* keys belong in the apikey header and are not Bearer JWTs.
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || keyFromEnv("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
     if (!supabaseUrl || !publishableKey || !serviceKey) {
       console.error("Required Supabase function environment values are missing.");
       return jsonError("Secure downloads are not configured yet. Please contact the SOMFORGE administrator.", 503);
