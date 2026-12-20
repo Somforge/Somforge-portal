@@ -672,7 +672,35 @@ td small{font-size:12px;line-height:1.5}
 
 
 .scope-options{display:flex;flex-wrap:wrap;gap:9px 15px;padding:10px 12px;background:#f8f5ef;border:1px solid var(--border);border-radius:6px}.scope-options label,.publish-toggle{display:flex!important;align-items:center;gap:7px;margin:0!important;font-weight:500!important}.scope-options input,.publish-toggle input{width:auto!important}.publish-toggle{margin-top:16px!important}.clinical-row{padding:14px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.clinical-row h4{font-size:13px;color:var(--navy);margin-bottom:6px}.clinical-row p{font-size:11px;line-height:1.6;color:var(--muted)}.clinical-row .btn{white-space:nowrap}
-.scope-options{display:flex;flex-wrap:wrap;gap:9px 15px;padding:10px;background:#f8f5ef;border:1px solid var(--border);border-radius:6px}.scope-options label,.publish-toggle{display:flex!important;align-items:center;gap:7px;margin:0!important;font-weight:500!important}.scope-options input,.publish-toggle input{width:auto!important}.publish-toggle{margin-top:16px!important}.clinical-row{padding:14px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.clinical-row h4{font-size:13px;color:var(--navy);margin-bottom:6px}.clinical-row p{font-size:11px;line-height:1.6;color:var(--muted)}.clinical-row .btn{white-space:nowrap}</style>
+.scope-options{display:flex;flex-wrap:wrap;gap:9px 15px;padding:10px;background:#f8f5ef;border:1px solid var(--border);border-radius:6px}.scope-options label,.publish-toggle{display:flex!important;align-items:center;gap:7px;margin:0!important;font-weight:500!important}.scope-options input,.publish-toggle input{width:auto!important}.publish-toggle{margin-top:16px!important}.clinical-row{padding:14px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.clinical-row h4{font-size:13px;color:var(--navy);margin-bottom:6px}.clinical-row p{font-size:11px;line-height:1.6;color:var(--muted)}.clinical-row .btn{white-space:nowrap}
+.assessment-notice{display:flex;gap:12px;align-items:flex-start;margin:0 0 20px;padding:16px 18px;border:1px solid #e4d7c1;border-left:4px solid #c5a166;border-radius:8px;background:#fbf8f1;color:#596777;font-size:13px;line-height:1.65}
+.assessment-notice strong{color:#14263a;white-space:nowrap}
+.assessment-tabs{display:flex;gap:8px;margin:0 0 18px;border-bottom:1px solid var(--admin-line)}
+.assessment-tab{border:0;border-bottom:3px solid transparent;background:transparent;color:var(--admin-muted);padding:12px 17px;font-weight:700;cursor:pointer}
+.assessment-tab.active{color:var(--admin-ink);border-bottom-color:var(--admin-gold)}
+.assessment-view{display:none}.assessment-view.active{display:block}
+.assessment-layout{grid-template-columns:minmax(320px,.88fr) minmax(0,1.12fr)}
+.question-builder-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:20px}
+.question-builder-heading h4{font:500 18px "Playfair Display",Georgia,serif;color:var(--admin-ink)}
+.question-card{border:1px solid var(--admin-line);border-radius:8px;padding:14px;margin-top:12px;background:#fbfaf7}
+.question-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.question-card-head strong{font-size:13px;color:var(--admin-ink)}
+.question-card label{margin:10px 0 6px!important}
+.question-card textarea,.question-card input,.question-card select{width:100%}
+.question-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.question-remove{border:1px solid #e7c7c2;background:#fbefed;color:#a33d35;border-radius:5px;padding:7px 10px;font-size:11px;cursor:pointer}
+.assessment-row{padding:15px;border:1px solid var(--admin-line);border-radius:8px;background:#fff;margin-bottom:10px}
+.assessment-row h4{font-size:14px;color:var(--admin-ink);margin-bottom:7px}
+.assessment-meta{font-size:12px;color:var(--admin-muted);line-height:1.6}
+.assessment-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.assessment-actions button{border:0;border-radius:5px;padding:8px 11px;font-size:11px;font-weight:700;cursor:pointer}
+.assessment-actions .publish-assessment{background:#173c35;color:#fff}
+.assessment-actions .archive-assessment{background:#f4ece0;color:#725b36}
+.assessment-status{display:inline-block;padding:4px 8px;border-radius:20px;background:#f2eadc;color:#80633a;font-size:10px;font-weight:800;text-transform:uppercase}
+.assessment-status.published{background:#e8f3ec;color:#276746}
+@media(max-width:950px){.assessment-layout{grid-template-columns:1fr}}
+@media(max-width:520px){.assessment-notice{display:grid}.assessment-tabs{width:100%}.assessment-tab{flex:1;padding:11px 7px;font-size:12px}.question-options{grid-template-columns:1fr}.question-builder-heading{align-items:flex-start;flex-direction:column}}
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet"><style id="somforge-readability-refinement">
 /* SomForge readability refinement */
 body{font-size:15px}
@@ -710,6 +738,7 @@ input,select,textarea{font-size:15px;min-height:42px}
         <a href="#supplementary" data-view="supplementary"><span class="nav-icon">▧</span>Supplementary exams</a>
         <a href="#content" data-view="content"><span class="nav-icon">▣</span>Learning library</a>
         <a href="#clinical" data-view="clinical"><span class="nav-icon">✚</span>Clinical library</a>
+        <a href="#assessments" data-view="assessments"><span class="nav-icon">✓</span>Assessments</a>
     </nav>
     <div class="admin-actions">
         <button class="admin-refresh" id="refreshBtn" type="button">Refresh data</button>
@@ -878,6 +907,54 @@ input,select,textarea{font-size:15px;min-height:42px}
                 </div>
             </div>
         </section>
+        </section>
+
+
+        <section class="admin-view" id="view-assessments" data-page="assessments">
+          <div class="page-heading"><span class="panel-kicker">ASSESSMENT WORKSPACE</span><h1>Assignments &amp; quizzes</h1><p>Prepare, review and approve assessment drafts before students can access them. Drafts remain private until you publish them.</p></div>
+          <div class="assessment-notice"><strong>Admin review required</strong><span>Automatic extraction and AI question generation are not connected yet. For now, this workspace lets you create and review drafts manually; the document-processing step will be connected separately.</span></div>
+          <div class="assessment-tabs" role="tablist" aria-label="Assessment sections">
+            <button type="button" class="assessment-tab active" data-assessment-tab="assignments">Assignments</button>
+            <button type="button" class="assessment-tab" data-assessment-tab="quizzes">Topic quizzes</button>
+          </div>
+          <div class="assessment-view active" id="assessment-assignments">
+            <div class="content-layout assessment-layout">
+              <form id="assignmentDraftForm" class="content-form">
+                <span class="panel-kicker">NEW ASSIGNMENT DRAFT</span><h3>Create assignment</h3>
+                <label for="assignmentSource">Source lecture / learning material</label><select id="assignmentSource" required><option value="">Choose a lecture document</option></select>
+                <label for="assignmentTitle">Assignment title</label><input id="assignmentTitle" maxlength="160" required placeholder="e.g. Carbohydrate metabolism assignment">
+                <label for="assignmentFile">Assignment file <span>(separate PDF)</span></label><input id="assignmentFile" type="file" accept=".pdf,application/pdf" required>
+                <label for="assignmentSolutions">Solutions file <span>(optional PDF, kept private until release)</span></label><input id="assignmentSolutions" type="file" accept=".pdf,application/pdf">
+                <div class="form-grid">
+                  <div><label for="assignmentDeadline">Submission deadline</label><input id="assignmentDeadline" type="datetime-local" required></div>
+                  <div><label for="assignmentRelease">Solutions release</label><input id="assignmentRelease" type="datetime-local"></div>
+                </div>
+                <p class="form-hint">Solutions release must be at or after the deadline. The assignment and solutions are uploaded to private storage.</p>
+                <button class="publish-btn" id="saveAssignmentDraft" type="submit">Save assignment draft</button>
+                <p id="assignmentStatus" class="upload-status" role="status"></p>
+              </form>
+              <div class="library-panel"><div class="library-heading"><div><h3>Assignment review queue</h3><p id="assignmentCount">Loading…</p></div><button class="btn btn-refresh" id="refreshAssignments" type="button">Refresh</button></div><div id="assignmentDraftList" class="materials-list"><p class="empty">Loading assignments…</p></div></div>
+            </div>
+          </div>
+          <div class="assessment-view" id="assessment-quizzes">
+            <div class="content-layout assessment-layout">
+              <form id="quizDraftForm" class="content-form">
+                <span class="panel-kicker">NEW TOPIC QUIZ DRAFT</span><h3>Create examination-style quiz</h3>
+                <label for="quizSource">Source lecture / learning material</label><select id="quizSource" required><option value="">Choose a lecture document</option></select>
+                <label for="quizTitle">Quiz title</label><input id="quizTitle" maxlength="160" required placeholder="e.g. Carbohydrate metabolism quiz">
+                <label for="quizInstructions">Instructions <span>(optional)</span></label><textarea id="quizInstructions" rows="2" placeholder="Choose the single best answer for each question."></textarea>
+                <div class="form-grid">
+                  <div><label for="quizTimeLimit">Time limit <span>(minutes)</span></label><input id="quizTimeLimit" type="number" min="1" max="120" value="20"></div>
+                  <div><label for="quizAttempts">Maximum attempts</label><input id="quizAttempts" type="number" min="1" max="20" value="1"></div>
+                </div>
+                <div class="question-builder-heading"><h4>Questions</h4><button class="btn btn-refresh" type="button" id="addQuizQuestion">+ Add question</button></div>
+                <div id="quizQuestionBuilder" class="question-builder"></div>
+                <button class="publish-btn" id="saveQuizDraft" type="submit">Save quiz as draft</button>
+                <p id="quizStatus" class="upload-status" role="status"></p>
+              </form>
+              <div class="library-panel"><div class="library-heading"><div><h3>Quiz review queue</h3><p id="quizCount">Loading…</p></div><button class="btn btn-refresh" id="refreshQuizzes" type="button">Refresh</button></div><div id="quizDraftList" class="materials-list"><p class="empty">Loading quizzes…</p></div></div>
+            </div>
+          </div>
         </section>
 
         <section class="admin-view" id="view-clinical" data-page="clinical">
@@ -1978,6 +2055,200 @@ async function deleteLearningMaterial(id) {
 }
 
 
+
+
+/* ASSESSMENT DRAFT REVIEW */
+let assessmentAssignments = [];
+let assessmentQuizzes = [];
+let assessmentSources = [];
+let assessmentQuestionCount = 0;
+
+function assessmentSourceOptions() {
+  const options = assessmentSources.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + ' · ' + escapeHTML(m.year_level) + '</option>').join("");
+  ["assignmentSource","quizSource"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      const previous = el.value;
+      el.innerHTML = '<option value="">Choose a lecture document</option>' + options;
+      if (assessmentSources.some(m => m.id === previous)) el.value = previous;
+    }
+  });
+}
+async function loadAssessmentData() {
+  const assignmentList = document.getElementById("assignmentDraftList");
+  const quizList = document.getElementById("quizDraftList");
+  if (assignmentList) assignmentList.innerHTML = '<p class="empty">Loading assignments…</p>';
+  if (quizList) quizList.innerHTML = '<p class="empty">Loading quizzes…</p>';
+  const [sources, assignments, quizzes] = await Promise.all([
+    supabaseClient.from("learning_materials").select("id,title,year_level,course_id,term,content_category").eq("content_category","course_document").order("created_at",{ascending:false}),
+    supabaseClient.from("course_assignments").select("*").order("created_at",{ascending:false}),
+    supabaseClient.from("topic_quizzes").select("*").order("created_at",{ascending:false})
+  ]);
+  const failure = sources.error || assignments.error || quizzes.error;
+  if (failure) { showMessage("Assessment workspace could not load: " + failure.message,"error"); return; }
+  assessmentSources = sources.data || [];
+  assessmentAssignments = assignments.data || [];
+  assessmentQuizzes = quizzes.data || [];
+  assessmentSourceOptions();
+  renderAssessmentAssignments();
+  renderAssessmentQuizzes();
+}
+function sourceLabel(id) {
+  const source = assessmentSources.find(x => x.id === id);
+  return source ? source.title : "Source document unavailable";
+}
+function renderAssessmentAssignments() {
+  const list = document.getElementById("assignmentDraftList");
+  if (!list) return;
+  const count = document.getElementById("assignmentCount");
+  if (count) count.textContent = assessmentAssignments.length + " assignment(s)";
+  if (!assessmentAssignments.length) { list.innerHTML = '<p class="empty">No assignment drafts yet. Create one from a lecture document.</p>'; return; }
+  list.innerHTML = assessmentAssignments.map(a => '<article class="assessment-row"><h4>' + escapeHTML(a.title) + '</h4><p class="assessment-meta">' + escapeHTML(a.year_level) + ' · Semester ' + escapeHTML(a.term) + '<br>Source: ' + escapeHTML(sourceLabel(a.source_material_id)) + '<br>Deadline: ' + escapeHTML(a.deadline_at ? new Date(a.deadline_at).toLocaleString() : "Not set") + '<br>Solutions release: ' + escapeHTML(a.solutions_release_at ? new Date(a.solutions_release_at).toLocaleString() : "Not scheduled") + '</p><p style="margin-top:9px"><span class="assessment-status ' + escapeHTML(a.status) + '">' + escapeHTML(a.status) + '</span></p><div class="assessment-actions">' + (a.status === "draft" ? '<button class="publish-assessment" type="button" onclick="setAssignmentStatus(\'' + a.id + '\',\'published\')">Approve &amp; publish</button>' : '<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\'' + a.id + '\',\'draft\')">Unpublish</button>') + '<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\'' + a.id + '\',\'archived\')">Archive</button></div></article>').join("");
+}
+function renderAssessmentQuizzes() {
+  const list = document.getElementById("quizDraftList");
+  if (!list) return;
+  const count = document.getElementById("quizCount");
+  if (count) count.textContent = assessmentQuizzes.length + " quiz(zes)";
+  if (!assessmentQuizzes.length) { list.innerHTML = '<p class="empty">No quiz drafts yet. Create a quiz from a lecture document.</p>'; return; }
+  list.innerHTML = assessmentQuizzes.map(q => '<article class="assessment-row"><h4>' + escapeHTML(q.title) + '</h4><p class="assessment-meta">' + escapeHTML(q.year_level) + ' · Semester ' + escapeHTML(q.term) + '<br>Source: ' + escapeHTML(sourceLabel(q.source_material_id)) + '<br>Time limit: ' + escapeHTML(q.time_limit_seconds ? Math.round(q.time_limit_seconds/60) + " minutes" : "No limit") + ' · Attempts: ' + escapeHTML(q.max_attempts) + '</p><p style="margin-top:9px"><span class="assessment-status ' + escapeHTML(q.status) + '">' + escapeHTML(q.status) + '</span></p><div class="assessment-actions">' + (q.status === "draft" ? '<button class="publish-assessment" type="button" onclick="setQuizStatus(\'' + q.id + '\',\'published\')">Approve &amp; publish</button>' : '<button class="archive-assessment" type="button" onclick="setQuizStatus(\'' + q.id + '\',\'draft\')">Unpublish</button>') + '<button class="archive-assessment" type="button" onclick="setQuizStatus(\'' + q.id + '\',\'archived\')">Archive</button></div></article>').join("");
+}
+function addQuizQuestionCard() {
+  const container = document.getElementById("quizQuestionBuilder");
+  if (!container) return;
+  const number = ++assessmentQuestionCount;
+  const card = document.createElement("div");
+  card.className = "question-card";
+  card.dataset.question = String(number);
+  card.innerHTML = '<div class="question-card-head"><strong>Question ' + number + '</strong><button class="question-remove" type="button">Remove</button></div><label>Question text</label><textarea class="question-text" rows="3" required placeholder="Write a clinical or examination-style question…"></textarea><div class="question-options"><div><label>Option A</label><input class="option-a" required></div><div><label>Option B</label><input class="option-b" required></div><div><label>Option C</label><input class="option-c" required></div><div><label>Option D</label><input class="option-d" required></div></div><label>Correct answer</label><select class="correct-option"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select><label>Explanation shown after submission</label><textarea class="question-explanation" rows="2" placeholder="Explain why the correct option is best."></textarea>';
+  card.querySelector(".question-remove").addEventListener("click", () => { card.remove(); });
+  container.appendChild(card);
+}
+function getAssessmentFileDetails(file) {
+  if (!file) throw new Error("Choose the required PDF file.");
+  if (file.size > 50 * 1024 * 1024) throw new Error("Each PDF must be 50 MB or smaller.");
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) throw new Error("Only PDF files are accepted here.");
+  return file;
+}
+function assessmentStorageName(file) {
+  return file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"-").replace(/^-+|-+$/g,"") || "document.pdf";
+}
+async function uploadAssessmentPdf(file, year, folder, statusEl) {
+  getAssessmentFileDetails(file);
+  const details = await getUploadFileDetails(file);
+  if (details.contentType !== "application/pdf") throw new Error("The selected file does not appear to be a valid PDF.");
+  const path = year + "/assessments/" + folder + "/" + Date.now() + "-" + assessmentStorageName(file);
+  await uploadFileWithProgress(file,path,statusEl,"application/pdf");
+  return path;
+}
+async function saveAssignmentDraft(event) {
+  event.preventDefault();
+  const form = event.currentTarget, button = document.getElementById("saveAssignmentDraft"), status = document.getElementById("assignmentStatus");
+  const source = assessmentSources.find(x => x.id === document.getElementById("assignmentSource").value);
+  const assignmentFile = document.getElementById("assignmentFile").files[0];
+  const solutionsFile = document.getElementById("assignmentSolutions").files[0];
+  const deadlineValue = document.getElementById("assignmentDeadline").value;
+  const releaseValue = document.getElementById("assignmentRelease").value;
+  if (!source || !assignmentFile || !deadlineValue) { status.textContent = "Choose a source document, assignment PDF and deadline."; return; }
+  const deadline = new Date(deadlineValue);
+  const release = releaseValue ? new Date(releaseValue) : null;
+  if (release && release < deadline) { status.textContent = "Solutions release must be at or after the assignment deadline."; return; }
+  button.disabled = true; status.textContent = "Uploading assignment PDF…";
+  let assignmentPath = null, solutionPath = null;
+  try {
+    assignmentPath = await uploadAssessmentPdf(assignmentFile,source.year_level,"assignments",status);
+    if (solutionsFile) { status.textContent = "Uploading separate solutions PDF…"; solutionPath = await uploadAssessmentPdf(solutionsFile,source.year_level,"solutions",status); }
+    const {data:{user}} = await supabaseClient.auth.getUser();
+    const {error} = await supabaseClient.from("course_assignments").insert({
+      source_material_id:source.id,course_id:source.course_id,year_level:source.year_level,term:source.term,
+      title:document.getElementById("assignmentTitle").value.trim() || assignmentFile.name,
+      assignment_file_path:assignmentPath,solutions_file_path:solutionPath,
+      deadline_at:deadline.toISOString(),solutions_release_at:release ? release.toISOString() : null,
+      status:"draft",created_by:user.id
+    });
+    if (error) throw error;
+    form.reset(); status.textContent = "Assignment saved as a private draft. It is not visible to students.";
+    showMessage("Assignment draft created. Review it before publishing.");
+    await loadAssessmentData();
+  } catch (error) {
+    if (assignmentPath) await supabaseClient.storage.from(STORAGE_BUCKET).remove([assignmentPath]);
+    if (solutionPath) await supabaseClient.storage.from(STORAGE_BUCKET).remove([solutionPath]);
+    status.textContent = "Could not save assignment: " + error.message;
+  } finally { button.disabled = false; }
+}
+async function setAssignmentStatus(id,status) {
+  const item = assessmentAssignments.find(x=>x.id===id); if(!item)return;
+  if(status==="published" && (!item.deadline_at || !item.assignment_file_path)){showMessage("Add an assignment PDF and submission deadline before publishing.","error");return;}
+  if(!confirm(status==="published"?"Approve and publish this assignment to eligible subscribed students?":status==="archived"?"Archive this assignment?":"Unpublish this assignment and return it to drafts?"))return;
+  const {error}=await supabaseClient.from("course_assignments").update({status,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error){showMessage("Assignment update failed: "+error.message,"error");return;}
+  showMessage(status==="published"?"Assignment published.":"Assignment status updated.");await loadAssessmentData();
+}
+async function saveQuizDraft(event) {
+  event.preventDefault();
+  const form=event.currentTarget,button=document.getElementById("saveQuizDraft"),status=document.getElementById("quizStatus");
+  const source=assessmentSources.find(x=>x.id===document.getElementById("quizSource").value);
+  const cards=Array.from(document.querySelectorAll("#quizQuestionBuilder .question-card"));
+  if(!source){status.textContent="Choose a source lecture document.";return;}
+  if(!cards.length){status.textContent="Add at least one question before saving.";return;}
+  const questions=cards.map(card=>({question_text:card.querySelector(".question-text").value.trim(),options:["A","B","C","D"].map(letter=>card.querySelector(".option-"+letter.toLowerCase()).value.trim()),correct_option:card.querySelector(".correct-option").value,explanation:card.querySelector(".question-explanation").value.trim()}));
+  if(questions.some(q=>!q.question_text||q.options.some(x=>!x))) {status.textContent="Complete the question text and all four answer options.";return;}
+  button.disabled=true;status.textContent="Saving quiz draft and answer key…";
+  let quizId=null;
+  try{
+    const {data:{user}}=await supabaseClient.auth.getUser();
+    const timeMinutes=Number(document.getElementById("quizTimeLimit").value||20);
+    const {data:quiz,error}=await supabaseClient.from("topic_quizzes").insert({
+      source_material_id:source.id,course_id:source.course_id,year_level:source.year_level,term:source.term,
+      title:document.getElementById("quizTitle").value.trim(),instructions:document.getElementById("quizInstructions").value.trim()||null,
+      status:"draft",time_limit_seconds:timeMinutes*60,max_attempts:Number(document.getElementById("quizAttempts").value||1),
+      show_explanations:true,created_by:user.id
+    }).select().single();
+    if(error)throw error; quizId=quiz.id;
+    for(let i=0;i<questions.length;i++){
+      const q=questions[i];
+      const {data:question,error:questionError}=await supabaseClient.from("quiz_questions").insert({
+        quiz_id:quizId,question_text:q.question_text,options:q.options,explanation:q.explanation||null,question_order:i+1
+      }).select().single();
+      if(questionError)throw questionError;
+      const {error:keyError}=await supabaseClient.from("quiz_answer_keys").insert({question_id:question.id,correct_option:q.correct_option});
+      if(keyError)throw keyError;
+    }
+    form.reset();document.getElementById("quizQuestionBuilder").innerHTML="";assessmentQuestionCount=0;addQuizQuestionCard();
+    document.getElementById("quizTimeLimit").value="20";document.getElementById("quizAttempts").value="1";
+    status.textContent="Quiz and protected answer key saved as a private draft.";
+    showMessage("Quiz draft created. Review the questions before publishing.");await loadAssessmentData();
+  }catch(error){
+    if(quizId)await supabaseClient.from("topic_quizzes").delete().eq("id",quizId);
+    status.textContent="Could not save quiz: "+error.message;
+  }finally{button.disabled=false;}
+}
+async function setQuizStatus(id,status) {
+  const quiz=assessmentQuizzes.find(x=>x.id===id);if(!quiz)return;
+  if(status==="published"){
+    const {data:questions,error}=await supabaseClient.from("quiz_questions").select("id").eq("quiz_id",id);
+    if(error){showMessage(error.message,"error");return;}
+    if(!questions?.length){showMessage("Add questions before publishing this quiz.","error");return;}
+    const {data:keys,error:keyError}=await supabaseClient.from("quiz_answer_keys").select("question_id").in("question_id",questions.map(x=>x.id));
+    if(keyError){showMessage(keyError.message,"error");return;}
+    if((keys||[]).length!==questions.length){showMessage("Every question must have a protected correct answer before publishing.","error");return;}
+  }
+  if(!confirm(status==="published"?"Approve and publish this quiz to eligible subscribed students?":status==="archived"?"Archive this quiz?":"Unpublish this quiz and return it to drafts?"))return;
+  const {error}=await supabaseClient.from("topic_quizzes").update({status,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error){showMessage("Quiz update failed: "+error.message,"error");return;}
+  showMessage(status==="published"?"Quiz published.":"Quiz status updated.");await loadAssessmentData();
+}
+document.getElementById("assignmentDraftForm")?.addEventListener("submit",saveAssignmentDraft);
+document.getElementById("quizDraftForm")?.addEventListener("submit",saveQuizDraft);
+document.getElementById("addQuizQuestion")?.addEventListener("click",addQuizQuestionCard);
+document.getElementById("refreshAssignments")?.addEventListener("click",loadAssessmentData);
+document.getElementById("refreshQuizzes")?.addEventListener("click",loadAssessmentData);
+document.querySelectorAll("[data-assessment-tab]").forEach(button=>button.addEventListener("click",()=>{
+  document.querySelectorAll("[data-assessment-tab]").forEach(x=>x.classList.toggle("active",x===button));
+  document.querySelectorAll(".assessment-view").forEach(x=>x.classList.toggle("active",x.id==="assessment-"+button.dataset.assessmentTab));
+}));
+document.querySelectorAll('.admin-nav a[data-view="assessments"]').forEach(link=>link.addEventListener("click",loadAssessmentData));
+addQuizQuestionCard();
 
 /* CLINICAL RESOURCE MANAGEMENT */
 const clinicalYears=["Year 4","Year 5","Year 6"],clinicalSites=["KTH","NTH","Solwezi","Chingola"];let clinicalResources=[];
