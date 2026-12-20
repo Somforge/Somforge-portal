@@ -817,7 +817,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                     <button type="button" data-go="students"><span>♙</span><span><strong>Review students</strong><small>Approve accounts and manage access</small></span><b>→</b></button>
                     <button type="button" data-go="subscriptions"><span>▤</span><span><strong>Manage subscriptions</strong><small>Review active, expired and suspended access</small></span><b>→</b></button>
                     <button type="button" data-go="content"><span>▣</span><span><strong>Publish learning materials</strong><small>Add resources to the student library</small></span><b>→</b></button>
-                    <button type="button" data-go="assessments"><span>✓</span><span><strong>Review assignments &amp; quizzes</strong><small>Approve assessment drafts before release</small></span><b>→</b></button>
+                    <button type="button" data-go="assessments"><span>✓</span><span><strong>Review topic quizzes</strong><small>Review and approve quizzes before release</small></span><b>→</b></button>
                 </div>
             </section>
             <section class="panel overview-panel overview-note">
@@ -915,7 +915,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                         <div><label for="materialYear">Academic year</label><select id="materialYear" required><option value="Year 2">Year 2</option><option value="Year 3">Year 3</option></select></div>
                         <div><label for="materialCourse">Course</label><select id="materialCourse" required><option value="">Choose a course</option></select></div>
                         <div><label for="materialTerm">Semester</label><select id="materialTerm" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div>
-                        <div><label for="materialCategory">Category</label><select id="materialCategory" required><option value="course_document">SomForge Notes</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="assignment">Assignments</option><option value="course_guidance">Course Guidance</option></select></div>
+                        <div><label for="materialCategory">Category</label><select id="materialCategory" required><option value="course_document">SomForge Notes</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="course_guidance">Course Guidance</option></select></div>
                     </div>
                     <label for="materialFile">File</label>
                     <input id="materialFile" type="file" accept=".pdf,.ppt,.pptx,.mp4,.webm,.mov,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,video/mp4,video/webm,video/quicktime" required>
@@ -933,32 +933,9 @@ input,select,textarea{font-size:15px;min-height:42px}
 
 
         <section class="admin-view" id="view-assessments" data-page="assessments">
-          <div class="page-heading"><span class="panel-kicker">ASSESSMENT WORKSPACE</span><h1>Assignments &amp; quizzes</h1><p>Prepare, review and approve assessment drafts before students can access them. Drafts remain private until you publish them.</p></div>
-          <div class="assessment-notice"><strong>Admin review required</strong><span>Use this tracker to find lecture documents that still need an assignment or topic quiz. Open the stored lecture, prepare your assessment drafts, then review and publish them here. All unpublished drafts remain private.</span></div><section class="panel assessment-source-panel"><div class="panel-heading"><div><span class="panel-kicker">EXISTING LECTURE DOCUMENTS</span><h2>Assessment preparation queue</h2><p>Every uploaded SomForge Notes document is listed here, with its assignment and quiz status.</p></div><div class="assessment-source-tools"><input id="assessmentSourceSearch" class="search" type="search" placeholder="Search lecture documents…"><button class="btn btn-refresh" id="refreshAssessmentSources" type="button">Refresh list</button></div></div><p id="assessmentSourceCount" class="assessment-source-count">Loading lecture documents…</p><div id="assessmentSourceList" class="assessment-source-list"><p class="empty">Loading lecture documents…</p></div></section>
-          <div class="assessment-tabs" role="tablist" aria-label="Assessment sections">
-            <button type="button" class="assessment-tab active" data-assessment-tab="assignments">Assignments</button>
-            <button type="button" class="assessment-tab" data-assessment-tab="quizzes">Topic quizzes</button>
-          </div>
-          <div class="assessment-view active" id="assessment-assignments">
-            <div class="content-layout assessment-layout">
-              <form id="assignmentDraftForm" class="content-form">
-                <span class="panel-kicker">NEW ASSIGNMENT DRAFT</span><h3>Create assignment</h3>
-                <label for="assignmentSource">Source lecture / learning material</label><select id="assignmentSource" required><option value="">Choose a lecture document</option></select>
-                <label for="assignmentTitle">Assignment title</label><input id="assignmentTitle" maxlength="160" required placeholder="e.g. Carbohydrate metabolism assignment">
-                <label for="assignmentFile">Assignment file <span>(separate PDF)</span></label><input id="assignmentFile" type="file" accept=".pdf,application/pdf" required>
-                <label for="assignmentSolutions">Solutions file <span>(optional PDF, kept private until release)</span></label><input id="assignmentSolutions" type="file" accept=".pdf,application/pdf">
-                <div class="form-grid">
-                  <div><label for="assignmentDeadline">Submission deadline</label><input id="assignmentDeadline" type="datetime-local" required></div>
-                  <div><label for="assignmentRelease">Solutions release</label><input id="assignmentRelease" type="datetime-local"></div>
-                </div>
-                <p class="form-hint">Solutions release must be at or after the deadline. The assignment and solutions are uploaded to private storage.</p>
-                <button class="publish-btn" id="saveAssignmentDraft" type="submit">Save assignment draft</button>
-                <p id="assignmentStatus" class="upload-status" role="status"></p>
-              </form>
-              <div class="library-panel"><div class="library-heading"><div><h3>Assignment review queue</h3><p id="assignmentCount">Loading…</p></div><button class="btn btn-refresh" id="refreshAssignments" type="button">Refresh</button></div><div id="assignmentDraftList" class="materials-list"><p class="empty">Loading assignments…</p></div></div>
-            </div>
-          </div>
-          <div class="assessment-view" id="assessment-quizzes">
+          <div class="page-heading"><span class="panel-kicker">ASSESSMENT WORKSPACE</span><h1>Topic quizzes</h1><p>Prepare, review and approve assessment drafts before students can access them. Drafts remain private until you publish them.</p></div>
+          <div class="assessment-notice"><strong>Admin review required</strong><span>Use this tracker to find lecture documents that still need a topic quiz. Open the stored lecture, prepare your quiz draft, then review and publish them here. All unpublished drafts remain private.</span></div><section class="panel assessment-source-panel"><div class="panel-heading"><div><span class="panel-kicker">EXISTING LECTURE DOCUMENTS</span><h2>Assessment preparation queue</h2><p>Every uploaded SomForge Notes document is listed here, with its quiz status.</p></div><div class="assessment-source-tools"><input id="assessmentSourceSearch" class="search" type="search" placeholder="Search lecture documents…"><button class="btn btn-refresh" id="refreshAssessmentSources" type="button">Refresh list</button></div></div><p id="assessmentSourceCount" class="assessment-source-count">Loading lecture documents…</p><div id="assessmentSourceList" class="assessment-source-list"><p class="empty">Loading lecture documents…</p></div></section>
+          <div class="assessment-view active" id="assessment-quizzes">
             <div class="content-layout assessment-layout">
               <form id="quizDraftForm" class="content-form">
                 <span class="panel-kicker">NEW TOPIC QUIZ DRAFT</span><h3>Create examination-style quiz</h3>
@@ -2080,7 +2057,7 @@ async function deleteLearningMaterial(id) {
 
 
 /* ASSESSMENT DRAFT REVIEW */
-let assessmentAssignments = [];
+
 let assessmentQuizzes = [];
 let assessmentSources = [];
 let assessmentExtractions = [];
@@ -2089,7 +2066,7 @@ let assessmentQuestionCount = 0;
 function assessmentSourceOptions() {
   const options = assessmentSources.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + ' · ' + escapeHTML(m.year_level) + '</option>').join("");
   const aiSelect=document.getElementById("aiAssessmentSource"); if(aiSelect){const previous=aiSelect.value;aiSelect.innerHTML='<option value="">Choose a lecture PDF</option>'+options;if(assessmentSources.some(m=>m.id===previous))aiSelect.value=previous;}
-  ["assignmentSource","quizSource"].forEach(id => {
+  ["quizSource"].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       const previous = el.value;
@@ -2099,27 +2076,23 @@ function assessmentSourceOptions() {
   });
 }
 async function loadAssessmentData() {
-  const assignmentList = document.getElementById("assignmentDraftList");
   const quizList = document.getElementById("quizDraftList");
-  if (assignmentList) assignmentList.innerHTML = '<p class="empty">Loading assignments…</p>';
   if (quizList) quizList.innerHTML = '<p class="empty">Loading quizzes…</p>';
-  const [sources, assignments, quizzes, extractions] = await Promise.all([
+  const [sources, quizzes, extractions] = await Promise.all([
     supabaseClient.from("learning_materials").select("id,title,file_url,year_level,course_id,term,content_category,created_at").eq("content_category","course_document").order("created_at",{ascending:false}),
-    supabaseClient.from("course_assignments").select("*").order("created_at",{ascending:false}),
     supabaseClient.from("topic_quizzes").select("*").order("created_at",{ascending:false}),
     supabaseClient.from("lecture_text_extractions").select("source_material_id,page_count,character_count,extraction_status,updated_at")
   ]);
-  const failure = sources.error || assignments.error || quizzes.error || extractions.error;
-  if (failure) { showMessage("Assessment workspace could not load: " + failure.message,"error"); return; }
+  const failure = sources.error || quizzes.error || extractions.error;
+  if (failure) { showMessage("Quiz workspace could not load: " + failure.message,"error"); return; }
   assessmentSources = sources.data || [];
-  assessmentAssignments = assignments.data || [];
   assessmentQuizzes = quizzes.data || [];
   assessmentExtractions = extractions.data || [];
   assessmentSourceOptions();
   renderAssessmentSourceQueue();
-  renderAssessmentAssignments();
   renderAssessmentQuizzes();
 }
+
 function sourceLabel(id) {
   const source = assessmentSources.find(x => x.id === id);
   return source ? source.title : "Source document unavailable";
@@ -2134,13 +2107,11 @@ function renderAssessmentSourceQueue() {
   if(count)count.textContent=rows.length+" of "+assessmentSources.length+" lecture document(s)";
   if(!rows.length){list.innerHTML='<p class="empty">No matching lecture documents.</p>';return;}
   list.innerHTML=rows.map(source=>{
-    const assignments=assessmentAssignments.filter(item=>item.source_material_id===source.id);
     const quizzes=assessmentQuizzes.filter(item=>item.source_material_id===source.id);
-    const assignmentLabel=assignments.length?assignments.length+" assignment(s) · "+assignments.map(x=>x.status).join(", "):"Assignment needed";
     const quizLabel=quizzes.length?quizzes.length+" quiz(zes) · "+quizzes.map(x=>x.status).join(", "):"Quiz needed";
     const extraction=assessmentExtractions.find(item=>item.source_material_id===source.id);
     const extractionLabel=extraction?"Text extracted · "+extraction.page_count+" pages":"Text not extracted";
-    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level)+' · Semester '+escapeHTML(source.term)+'</p><div class="assessment-source-status"><span class="'+(assignments.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(assignmentLabel)+'</span><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span><span class="'+(extraction?'has-assessment':'needs-assessment')+'">'+escapeHTML(extractionLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" data-open-source="'+source.id+'">Open lecture PDF</button><button type="button" class="extract-lecture-text" data-source-id="'+source.id+'">'+(extraction?'Re-extract text':'Extract lecture text')+'</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="assignments">Prepare assignment</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="quizzes">Prepare quiz</button></div><p class="extraction-status" id="extract-status-'+source.id+'" role="status"></p></article>';
+    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level)+' · Semester '+escapeHTML(source.term)+'</p><div class="assessment-source-status"><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span><span class="'+(extraction?'has-assessment':'needs-assessment')+'">'+escapeHTML(extractionLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" data-open-source="'+source.id+'">Open lecture PDF</button><button type="button" class="extract-lecture-text" data-source-id="'+source.id+'">'+(extraction?'Re-extract text':'Extract lecture text')+'</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="quizzes">Prepare quiz</button></div><p class="extraction-status" id="extract-status-'+source.id+'" role="status"></p></article>';
   }).join("");
 }
 async function extractLectureText(sourceId) {
@@ -2194,27 +2165,6 @@ function chooseAssessmentSource(sourceId,tab) {
   document.getElementById("view-assessments")?.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
-function assessmentLocalDate(value) {
-  if(!value)return "";
-  const d=new Date(value);
-  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
-}
-async function saveAssignmentSchedule(id) {
-  const deadlineValue=document.getElementById("deadline-"+id)?.value;
-  const releaseValue=document.getElementById("release-"+id)?.value;
-  if(!deadlineValue){showMessage("Set a submission deadline before saving.","error");return;}
-  const deadline=new Date(deadlineValue),release=releaseValue?new Date(releaseValue):null;
-  if(release&&release<deadline){showMessage("Solutions release must be at or after the deadline.","error");return;}
-  const {error}=await supabaseClient.from("course_assignments").update({deadline_at:deadline.toISOString(),solutions_release_at:release?release.toISOString():null,updated_at:new Date().toISOString()}).eq("id",id);
-  if(error){showMessage("Could not save assignment dates: "+error.message,"error");return;}
-  showMessage("Assignment dates saved.");await loadAssessmentData();
-}
-function renderAssessmentAssignments() {
-  const list=document.getElementById("assignmentDraftList");if(!list)return;
-  const count=document.getElementById("assignmentCount");if(count)count.textContent=assessmentAssignments.length+" assignment(s)";
-  if(!assessmentAssignments.length){list.innerHTML='<p class="empty">No assignment drafts yet. Create one from a lecture document.</p>';return;}
-  list.innerHTML=assessmentAssignments.map(a=>'<article class="assessment-row"><h4>'+escapeHTML(a.title)+'</h4><p class="assessment-meta">'+escapeHTML(a.year_level)+' · Semester '+escapeHTML(a.term)+'<br>Source: '+escapeHTML(sourceLabel(a.source_material_id))+'<br>Deadline: '+escapeHTML(a.deadline_at?new Date(a.deadline_at).toLocaleString():"Not set")+'<br>Solutions release: '+escapeHTML(a.solutions_release_at?new Date(a.solutions_release_at).toLocaleString():"Not scheduled")+'</p><p style="margin-top:9px"><span class="assessment-status '+escapeHTML(a.status)+'">'+escapeHTML(a.status)+'</span></p><div class="assessment-actions"><button class="archive-assessment" type="button" onclick="openAssessmentFile(\''+a.assignment_file_path+'\')">Open assignment PDF</button>'+(a.solutions_file_path?'<button class="archive-assessment" type="button" onclick="openAssessmentFile(\''+a.solutions_file_path+'\')">Review solutions PDF</button>':'')+(a.status==="draft"?'<button class="publish-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'published\')">Approve &amp; publish</button>':'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'draft\')">Unpublish</button>')+'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'archived\')">Archive</button></div><div class="assignment-schedule"><div><label>Submission deadline</label><input type="datetime-local" id="deadline-'+a.id+'" value="'+assessmentLocalDate(a.deadline_at)+'"></div><div><label>Solutions release</label><input type="datetime-local" id="release-'+a.id+'" value="'+assessmentLocalDate(a.solutions_release_at)+'"></div><button class="archive-assessment" type="button" onclick="saveAssignmentSchedule(\''+a.id+'\')">Save dates</button></div></article>').join("");
-}
 function renderAssessmentQuizzes() {
   const list=document.getElementById("quizDraftList");if(!list)return;
   const count=document.getElementById("quizCount");if(count)count.textContent=assessmentQuizzes.length+" quiz(zes)";
@@ -2378,15 +2328,9 @@ async function setQuizStatus(id,status) {
   if(error){showMessage("Quiz update failed: "+error.message,"error");return;}
   showMessage(status==="published"?"Quiz published.":"Quiz status updated.");await loadAssessmentData();
 }
-document.getElementById("assignmentDraftForm")?.addEventListener("submit",saveAssignmentDraft);
 document.getElementById("quizDraftForm")?.addEventListener("submit",saveQuizDraft);
 document.getElementById("addQuizQuestion")?.addEventListener("click",addQuizQuestionCard);
-document.getElementById("refreshAssignments")?.addEventListener("click",loadAssessmentData);
 document.getElementById("refreshQuizzes")?.addEventListener("click",loadAssessmentData);
-document.querySelectorAll("[data-assessment-tab]").forEach(button=>button.addEventListener("click",()=>{
-  document.querySelectorAll("[data-assessment-tab]").forEach(x=>x.classList.toggle("active",x===button));
-  document.querySelectorAll(".assessment-view").forEach(x=>x.classList.toggle("active",x.id==="assessment-"+button.dataset.assessmentTab));
-}));
 document.querySelectorAll('.admin-nav a[data-view="assessments"]').forEach(link=>link.addEventListener("click",loadAssessmentData));
 addQuizQuestionCard();
 
