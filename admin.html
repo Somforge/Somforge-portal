@@ -941,7 +941,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                 <span class="panel-kicker">QUIZ DRAFT BUILDER</span><h3>Create a quiz draft</h3>
                 <label for="quizType">Quiz format</label><select id="quizType"><option value="topical">Topical Quiz · based on one lecture</option><option value="examination">Examination Practice · full past-paper Section A</option></select>
                 <div id="examMetadataFields" hidden><label for="examYear">Examination year</label><input id="examYear" type="number" min="2000" max="2100" placeholder="e.g. 2024"><label for="examProgramme">Programme</label><select id="examProgramme"><option value="">Choose programme</option><option>MBChB</option><option>Biomedical Science</option><option>BDS</option><option>Other</option></select><label for="examPaperName">Paper / examination name</label><input id="examPaperName" maxlength="120" placeholder="e.g. Test One / End of Year Examination"></div>
-                <label for="quizSource">Source PDF</label><select id="quizSource" required><option value="">Choose a lecture document</option></select>
+                <label for="quizSource">Source PDF</label><select id="quizSource" required><option value="">Choose a lecture or past paper PDF</option></select>
                 <label for="quizTitle">Quiz title</label><input id="quizTitle" maxlength="160" required placeholder="e.g. Carbohydrate metabolism quiz">
                 <label for="quizInstructions">Instructions <span>(optional)</span></label><textarea id="quizInstructions" rows="2" placeholder="Choose the single best answer for each question."></textarea>
                 <div class="form-grid">
@@ -2114,7 +2114,7 @@ function renderAssessmentSourceQueue() {
     const extraction=assessmentExtractions.find(item=>item.source_material_id===source.id);
     const extractionLabel=extraction?"Text extracted · "+extraction.page_count+" pages":"Text not extracted";
     const isPaper=source.content_category==="past_paper";
-    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level||"Year not set")+(isPaper?" · Past Paper":" · Semester "+escapeHTML(source.term))+'</p><div class="assessment-source-status"><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span><span class="'+(extraction?'has-assessment':'needs-assessment')+'">'+escapeHTML(extractionLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" data-open-source="'+source.id+'">Open PDF</button><button type="button" class="extract-lecture-text" data-source-id="'+source.id+'">'+(extraction?'Re-extract text':'Extract lecture text')+'</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="quizzes">'+(isPaper?"Prepare exam practice":"Prepare topical quiz")+'</button></div><p class="extraction-status" id="extract-status-'+source.id+'" role="status"></p></article>';
+    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level||"Year not set")+(isPaper?" · Past Paper":" · Semester "+escapeHTML(source.term))+'</p><div class="assessment-source-status"><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span><span class="'+(extraction?'has-assessment':'needs-assessment')+'">'+escapeHTML(extractionLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" data-open-source="'+source.id+'">Open PDF</button><button type="button" class="extract-lecture-text" data-source-id="'+source.id+'">'+(extraction?'Re-extract text':'Extract PDF text')+'</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="quizzes">'+(isPaper?"Prepare exam practice":"Prepare topical quiz")+'</button></div><p class="extraction-status" id="extract-status-'+source.id+'" role="status"></p></article>';
   }).join("");
 }
 async function extractLectureText(sourceId) {
@@ -2283,6 +2283,8 @@ async function saveQuizDraft(event) {
     const timeMinutes=Number(document.getElementById("quizTimeLimit").value||20);
     const {data:quiz,error}=await supabaseClient.from("topic_quizzes").insert({
       source_material_id:source.id,course_id:source.course_id,year_level:source.year_level,term:source.term,
+      quiz_type:quizType,exam_year:quizType==="examination"?examYear:null,
+      exam_programme:quizType==="examination"?examProgramme:null,exam_paper_name:quizType==="examination"?examPaperName:null,
       title:document.getElementById("quizTitle").value.trim(),instructions:document.getElementById("quizInstructions").value.trim()||null,
       status:"draft",time_limit_seconds:timeMinutes*60,max_attempts:Number(document.getElementById("quizAttempts").value||1),
       show_explanations:true,created_by:user.id
