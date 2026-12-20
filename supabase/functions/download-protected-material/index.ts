@@ -213,6 +213,7 @@ Deno.serve(async (req: Request) => {
       headers: {
         ...corsHeaders,
         "Content-Type": "application/pdf",
+        "Content-Length": String(outputBuffer.byteLength),
         "Content-Disposition": "attachment; filename=\"" + asciiFilename.replace(/"/g, "") + "\"; filename*=UTF-8''" + encodeURIComponent(filename),
         "X-Document-Password": userPassword,
         "Cache-Control": "private, no-store, max-age=0",
