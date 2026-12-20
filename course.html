@@ -1598,6 +1598,32 @@ async function renderMaterials(category, panel) {
 
     // SomForge Notes are grouped by topic and ordered by their numbered parts,
     // independently of upload date. Other categories retain newest-first order.
+    if (category === "past_paper") {
+        const getPaperYear = material => {
+            const title = String(material.title || "");
+            const description = String(material.description || "");
+            const match = (title + " " + description).match(/\b(19\d{2}|20\d{2}|21\d{2})\b/);
+            return match ? Number(match[1]) : null;
+        };
+
+        materials.sort((a, b) => {
+            const yearA = getPaperYear(a);
+            const yearB = getPaperYear(b);
+
+            // Papers with a year are shown newest year first.
+            if (yearA !== null && yearB !== null && yearA !== yearB) {
+                return yearB - yearA;
+            }
+            if (yearA !== null && yearB === null) return -1;
+            if (yearA === null && yearB !== null) return 1;
+
+            // Within the same year (or when no year is present), retain
+            // newest-first ordering as a predictable secondary sort.
+            return new Date(b.created_at || 0) - new Date(a.created_at || 0) ||
+                String(a.title || "").localeCompare(String(b.title || ""));
+        });
+    }
+
     if (category === "course_document") {
         const getNoteOrder = material => {
             const title = String(material.title || "").trim();
