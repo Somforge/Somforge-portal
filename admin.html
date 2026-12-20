@@ -1749,8 +1749,33 @@ async function publishLearningMaterial(event) {
     const button = document.getElementById("publishMaterialBtn");
     const course = courses.find(row => row.id === courseId);
     const materialType = file && getMaterialType(file);
-    if (!title || !course || !file || !materialType || ![1,2].includes(term) || !categoryLabels[category]) {
-        status.textContent = "Complete all required fields and choose a supported file.";
+
+    if (!title) {
+        status.textContent = "Enter a resource title.";
+        return;
+    }
+    if (!courseId || !course) {
+        status.textContent = "Choose a course from the course list. If the list is empty, refresh the page and try again.";
+        return;
+    }
+    if (course.year_level !== year) {
+        status.textContent = "The selected course does not match the chosen academic year. Please reselect the course.";
+        return;
+    }
+    if (!file) {
+        status.textContent = "Choose a file to upload.";
+        return;
+    }
+    if (!materialType) {
+        status.textContent = "This file type is not supported. Choose a PDF, PowerPoint or video file.";
+        return;
+    }
+    if (![1, 2].includes(term)) {
+        status.textContent = "Choose a valid semester.";
+        return;
+    }
+    if (!categoryLabels[category]) {
+        status.textContent = "Choose a valid resource category.";
         return;
     }
     if (file.size > 50 * 1024 * 1024) {
