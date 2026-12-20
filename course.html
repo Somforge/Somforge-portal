@@ -1813,7 +1813,7 @@ async function beginTopicQuiz(quiz, card, startButton) {
 
 function cleanQuizQuestionText(text) {
     // Source/year labels remain available in the admin review, not during student attempts or feedback.
-    return String(text || "").replace(/^\\s*\\[[^\\]]+\\]\\s*/, "");
+    return String(text || "").replace(/^\s*\[[^\]]+\]\s*/, "");
 }
 
 function renderQuizResult(container, result) {
