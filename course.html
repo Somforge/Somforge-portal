@@ -1673,7 +1673,7 @@ async function renderMaterials(category, panel) {
         title.textContent = material.title || "Untitled material";
         info.appendChild(title);
 
-        if (material.description) {
+        if (material.description && studentHasActiveSubscription) {
             const description = document.createElement("p");
             description.textContent = material.description;
             info.appendChild(description);
@@ -1686,7 +1686,7 @@ async function renderMaterials(category, panel) {
             info.appendChild(written);
         }
 
-        if (material.created_at) {
+        if (material.created_at && studentHasActiveSubscription) {
             const date = document.createElement("div");
             date.className = "material-meta";
             date.textContent = "Published " + new Date(material.created_at).toLocaleDateString();
