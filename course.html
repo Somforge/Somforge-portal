@@ -1691,7 +1691,7 @@ async function beginTopicQuiz(quiz, card, startButton) {
             radio.value = option.key;
             radio.addEventListener("change", () => selected.set(question.id, option.key));
             const text = document.createElement("span");
-            text.textContent = option.key + ". " + option.text;
+            text.textContent = option.label + ". " + option.text;
             label.append(radio, text);
             field.appendChild(label);
         });
@@ -1736,6 +1736,7 @@ async function beginTopicQuiz(quiz, card, startButton) {
         clearInterval(timer);
         finished = true;
         if (submitError || resultData?.error) {
+            finished = false;
             submit.disabled = false;
             submit.textContent = "Try submission again";
             showMessage(area, resultData?.error || submitError?.message || "Your answers could not be submitted. Please try again.", true);
@@ -1765,6 +1766,12 @@ function renderQuizResult(container, result) {
     const time = document.createElement("p");
     time.className = "material-meta";
     time.textContent = "Time taken: " + Math.floor(result.duration_seconds / 60) + " min " + (result.duration_seconds % 60) + " sec";
+    if (result.time_expired) {
+        const expired = document.createElement("p");
+        expired.className = "quiz-incorrect";
+        expired.textContent = "The time limit was reached. Answers submitted after the deadline were not marked.";
+        container.appendChild(expired);
+    }
     container.append(heading, score, percent, time);
     const reviewTitle = document.createElement("h4");
     reviewTitle.className = "quiz-review-heading";
