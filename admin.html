@@ -689,7 +689,7 @@ td small{font-size:12px;line-height:1.5}
 .question-card textarea,.question-card input,.question-card select{width:100%}
 .question-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .question-remove{border:1px solid #e7c7c2;background:#fbefed;color:#a33d35;border-radius:5px;padding:7px 10px;font-size:11px;cursor:pointer}
-.assessment-row{padding:15px;border:1px solid var(--admin-line);border-radius:8px;background:#fff;margin-bottom:10px}
+.assignment-schedule{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;padding:12px;background:#fbfaf7;border:1px solid var(--admin-line);border-radius:7px}.assignment-schedule label{display:block;font-size:10px;color:var(--admin-muted);margin-bottom:5px}.assignment-schedule input{width:100%;min-width:0;padding:8px;border:1px solid var(--admin-line);border-radius:5px;font-size:11px}.assignment-schedule button{grid-column:1/-1}@media(max-width:520px){.assignment-schedule{grid-template-columns:1fr}}.assessment-row{padding:15px;border:1px solid var(--admin-line);border-radius:8px;background:#fff;margin-bottom:10px}
 .assessment-row h4{font-size:14px;color:var(--admin-ink);margin-bottom:7px}
 .assessment-meta{font-size:12px;color:var(--admin-muted);line-height:1.6}
 .assessment-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
@@ -2100,11 +2100,26 @@ function sourceLabel(id) {
   return source ? source.title : "Source document unavailable";
 }
 
+function assessmentLocalDate(value) {
+  if(!value)return "";
+  const d=new Date(value);
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+"T"+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+}
+async function saveAssignmentSchedule(id) {
+  const deadlineValue=document.getElementById("deadline-"+id)?.value;
+  const releaseValue=document.getElementById("release-"+id)?.value;
+  if(!deadlineValue){showMessage("Set a submission deadline before saving.","error");return;}
+  const deadline=new Date(deadlineValue),release=releaseValue?new Date(releaseValue):null;
+  if(release&&release<deadline){showMessage("Solutions release must be at or after the deadline.","error");return;}
+  const {error}=await supabaseClient.from("course_assignments").update({deadline_at:deadline.toISOString(),solutions_release_at:release?release.toISOString():null,updated_at:new Date().toISOString()}).eq("id",id);
+  if(error){showMessage("Could not save assignment dates: "+error.message,"error");return;}
+  showMessage("Assignment dates saved.");await loadAssessmentData();
+}
 function renderAssessmentAssignments() {
   const list=document.getElementById("assignmentDraftList");if(!list)return;
   const count=document.getElementById("assignmentCount");if(count)count.textContent=assessmentAssignments.length+" assignment(s)";
   if(!assessmentAssignments.length){list.innerHTML='<p class="empty">No assignment drafts yet. Create one from a lecture document.</p>';return;}
-  list.innerHTML=assessmentAssignments.map(a=>'<article class="assessment-row"><h4>'+escapeHTML(a.title)+'</h4><p class="assessment-meta">'+escapeHTML(a.year_level)+' · Semester '+escapeHTML(a.term)+'<br>Source: '+escapeHTML(sourceLabel(a.source_material_id))+'<br>Deadline: '+escapeHTML(a.deadline_at?new Date(a.deadline_at).toLocaleString():"Not set")+'<br>Solutions release: '+escapeHTML(a.solutions_release_at?new Date(a.solutions_release_at).toLocaleString():"Not scheduled")+'</p><p style="margin-top:9px"><span class="assessment-status '+escapeHTML(a.status)+'">'+escapeHTML(a.status)+'</span></p><div class="assessment-actions"><button class="archive-assessment" type="button" onclick="openAssessmentFile(\''+a.assignment_file_path+'\')">Open assignment PDF</button>'+(a.solutions_file_path?'<button class="archive-assessment" type="button" onclick="openAssessmentFile(\''+a.solutions_file_path+'\')">Review solutions PDF</button>':'')+(a.status==="draft"?'<button class="publish-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'published\')">Approve &amp; publish</button>':'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'draft\')">Unpublish</button>')+'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'archived\')">Archive</button></div></article>').join("");
+  list.innerHTML=assessmentAssignments.map(a=>'<article class="assessment-row"><h4>'+escapeHTML(a.title)+'</h4><p class="assessment-meta">'+escapeHTML(a.year_level)+' · Semester '+escapeHTML(a.term)+'<br>Source: '+escapeHTML(sourceLabel(a.source_material_id))+'<br>Deadline: '+escapeHTML(a.deadline_at?new Date(a.deadline_at).toLocaleString():"Not set")+'<br>Solutions release: '+escapeHTML(a.solutions_release_at?new Date(a.solutions_release_at).toLocaleString():"Not scheduled")+'</p><p style="margin-top:9px"><span class="assessment-status '+escapeHTML(a.status)+'">'+escapeHTML(a.status)+'</span></p><div class="assessment-actions"><button class="archive-assessment" type="button" onclick="openAssessmentFile(\''+a.assignment_file_path+'\')">Open assignment PDF</button>'+(a.solutions_file_path?'<button class="archive-assessment" type="button" onclick="openAssessmentFile(\''+a.solutions_file_path+'\')">Review solutions PDF</button>':'')+(a.status==="draft"?'<button class="publish-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'published\')">Approve &amp; publish</button>':'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'draft\')">Unpublish</button>')+'<button class="archive-assessment" type="button" onclick="setAssignmentStatus(\''+a.id+'\',\'archived\')">Archive</button></div><div class="assignment-schedule"><div><label>Submission deadline</label><input type="datetime-local" id="deadline-'+a.id+'" value="'+assessmentLocalDate(a.deadline_at)+'"></div><div><label>Solutions release</label><input type="datetime-local" id="release-'+a.id+'" value="'+assessmentLocalDate(a.solutions_release_at)+'"></div><button class="archive-assessment" type="button" onclick="saveAssignmentSchedule(\''+a.id+'\')">Save dates</button></div></article>').join("");
 }
 function renderAssessmentQuizzes() {
   const list=document.getElementById("quizDraftList");if(!list)return;
