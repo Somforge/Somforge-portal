@@ -1596,6 +1596,33 @@ async function renderMaterials(category, panel) {
             .join(" ").toLowerCase().includes(query);
     });
 
+    // SomForge Notes are grouped by topic and ordered by their numbered parts,
+    // independently of upload date. Other categories retain newest-first order.
+    if (category === "course_document") {
+        const getNoteOrder = material => {
+            const title = String(material.title || "").trim();
+            const partMatch = title.match(/\b(?:part|pt)\s*[-:#]?\s*(\d+)\b/i);
+            const topic = title
+                .replace(/\b(?:part|pt)\s*[-:#]?\s*\d+\b/i, "")
+                .replace(/\s*[-–—|:]?\s*somforge\s*$/i, "")
+                .replace(/[\s\-–—|:]+$/g, "")
+                .trim();
+            return {
+                topic: topic.toLocaleLowerCase(),
+                part: partMatch ? Number(partMatch[1]) : Number.MAX_SAFE_INTEGER,
+                title: title.toLocaleLowerCase()
+            };
+        };
+
+        materials.sort((a, b) => {
+            const aOrder = getNoteOrder(a);
+            const bOrder = getNoteOrder(b);
+            return aOrder.topic.localeCompare(bOrder.topic) ||
+                aOrder.part - bOrder.part ||
+                aOrder.title.localeCompare(bOrder.title);
+        });
+    }
+
     if (materials.length === 0) {
         const empty = document.createElement("div");
         empty.className = "message-box";
