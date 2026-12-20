@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101f31"><meta name="description" content="SOMFORGE administration workspace."><title>Administration | SOMFORGE</title>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
@@ -416,6 +417,7 @@ td small{font-size:12px}
 
 
 /* Assessment source inventory */
+.assessment-source-actions .extract-lecture-text{border:0;border-radius:5px;padding:9px 11px;font-size:11px;font-weight:700;cursor:pointer;background:#173c35;color:#fff}.assessment-source-actions .extract-lecture-text:disabled{opacity:.6;cursor:wait}.extraction-status{flex-basis:100%;font-size:11px;line-height:1.5;color:#526477;margin-top:5px}
 .assessment-source-tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
 .assessment-source-tools .search{width:250px}
 .assessment-source-count{font-size:12px;color:var(--admin-muted);margin:-7px 0 13px}
@@ -2081,6 +2083,7 @@ async function deleteLearningMaterial(id) {
 let assessmentAssignments = [];
 let assessmentQuizzes = [];
 let assessmentSources = [];
+let assessmentExtractions = [];
 let assessmentQuestionCount = 0;
 
 function assessmentSourceOptions() {
@@ -2100,16 +2103,18 @@ async function loadAssessmentData() {
   const quizList = document.getElementById("quizDraftList");
   if (assignmentList) assignmentList.innerHTML = '<p class="empty">Loading assignments…</p>';
   if (quizList) quizList.innerHTML = '<p class="empty">Loading quizzes…</p>';
-  const [sources, assignments, quizzes] = await Promise.all([
+  const [sources, assignments, quizzes, extractions] = await Promise.all([
     supabaseClient.from("learning_materials").select("id,title,file_url,year_level,course_id,term,content_category,created_at").eq("content_category","course_document").order("created_at",{ascending:false}),
     supabaseClient.from("course_assignments").select("*").order("created_at",{ascending:false}),
-    supabaseClient.from("topic_quizzes").select("*").order("created_at",{ascending:false})
+    supabaseClient.from("topic_quizzes").select("*").order("created_at",{ascending:false}),
+    supabaseClient.from("lecture_text_extractions").select("source_material_id,page_count,character_count,extraction_status,updated_at")
   ]);
-  const failure = sources.error || assignments.error || quizzes.error;
+  const failure = sources.error || assignments.error || quizzes.error || extractions.error;
   if (failure) { showMessage("Assessment workspace could not load: " + failure.message,"error"); return; }
   assessmentSources = sources.data || [];
   assessmentAssignments = assignments.data || [];
   assessmentQuizzes = quizzes.data || [];
+  assessmentExtractions = extractions.data || [];
   assessmentSourceOptions();
   renderAssessmentSourceQueue();
   renderAssessmentAssignments();
@@ -2133,8 +2138,51 @@ function renderAssessmentSourceQueue() {
     const quizzes=assessmentQuizzes.filter(item=>item.source_material_id===source.id);
     const assignmentLabel=assignments.length?assignments.length+" assignment(s) · "+assignments.map(x=>x.status).join(", "):"Assignment needed";
     const quizLabel=quizzes.length?quizzes.length+" quiz(zes) · "+quizzes.map(x=>x.status).join(", "):"Quiz needed";
-    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level)+' · Semester '+escapeHTML(source.term)+'</p><div class="assessment-source-status"><span class="'+(assignments.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(assignmentLabel)+'</span><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" onclick="openAssessmentFile(\''+String(source.file_url||"").replace(/\\/g,"\\\\").replace(/'/g,"\\'")+'\')">Open lecture PDF</button><button type="button" class="archive-assessment" onclick="chooseAssessmentSource(\''+source.id+'\',\'assignments\')">Prepare assignment</button><button type="button" class="archive-assessment" onclick="chooseAssessmentSource(\''+source.id+'\',\'quizzes\')">Prepare quiz</button></div></article>';
+    const extraction=assessmentExtractions.find(item=>item.source_material_id===source.id);
+    const extractionLabel=extraction?"Text extracted · "+extraction.page_count+" pages":"Text not extracted";
+    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level)+' · Semester '+escapeHTML(source.term)+'</p><div class="assessment-source-status"><span class="'+(assignments.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(assignmentLabel)+'</span><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span><span class="'+(extraction?'has-assessment':'needs-assessment')+'">'+escapeHTML(extractionLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" data-open-source="'+source.id+'">Open lecture PDF</button><button type="button" class="extract-lecture-text" data-source-id="'+source.id+'">'+(extraction?'Re-extract text':'Extract lecture text')+'</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="assignments">Prepare assignment</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="quizzes">Prepare quiz</button></div><p class="extraction-status" id="extract-status-'+source.id+'" role="status"></p></article>';
   }).join("");
+}
+async function extractLectureText(sourceId) {
+  const source=assessmentSources.find(item=>item.id===sourceId);
+  const status=document.getElementById("extract-status-"+sourceId);
+  const button=document.querySelector('.extract-lecture-text[data-source-id="'+sourceId+'"]');
+  if(!source||!source.file_url){if(status)status.textContent="Lecture file path is unavailable.";return;}
+  if(!window.pdfjsLib){if(status)status.textContent="PDF extraction library did not load. Refresh and try again.";return;}
+  if(!confirm("Extract searchable text from "+source.title+" and save it privately for assessment preparation?"))return;
+  if(button){button.disabled=true;button.textContent="Extracting…";}
+  try{
+    if(status)status.textContent="Preparing secure PDF access…";
+    pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";
+    const {data:signed,error:signedError}=await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrl(source.file_url,900);
+    if(signedError||!signed?.signedUrl)throw new Error(signedError?.message||"Could not access the private lecture PDF.");
+    const pdf=await pdfjsLib.getDocument({url:signed.signedUrl}).promise;
+    const pageLimit=Math.min(pdf.numPages,160),chunks=[];
+    let characters=0,partial=pdf.numPages>pageLimit;
+    for(let pageNo=1;pageNo<=pageLimit;pageNo++){
+      if(status)status.textContent="Extracting page "+pageNo+" of "+pageLimit+"…";
+      const page=await pdf.getPage(pageNo),content=await page.getTextContent();
+      const block="\n\n[Page "+pageNo+"]\n"+content.items.map(item=>item.str||"").join(" ");
+      if(characters+block.length>180000){partial=true;break;}
+      chunks.push(block);characters+=block.length;
+    }
+    const extractedText=chunks.join("");
+    if(extractedText.trim().length<200)throw new Error("Very little selectable text was found. This may be a scanned PDF; OCR will be needed.");
+    const {data:{user}}=await supabaseClient.auth.getUser();
+    const {error:saveError}=await supabaseClient.from("lecture_text_extractions").upsert({
+      source_material_id:sourceId,extracted_text:extractedText,page_count:chunks.length,
+      character_count:extractedText.length,extraction_status:partial?"partial":"complete",
+      created_by:user?.id||null,updated_at:new Date().toISOString()
+    },{onConflict:"source_material_id"});
+    if(saveError)throw saveError;
+    if(status)status.textContent="Text saved privately ("+chunks.length+" pages, "+extractedText.length.toLocaleString()+" characters)."+(partial?" Extraction was capped; some pages may be missing.":" Ready for assessment drafting.");
+    await loadAssessmentData();
+  }catch(error){
+    if(status)status.textContent="Extraction failed: "+(error.message||"Unknown error");
+    showMessage("Could not extract lecture text: "+(error.message||"Unknown error"),"error");
+  }finally{
+    if(button){button.disabled=false;button.textContent="Re-extract text";}
+  }
 }
 function chooseAssessmentSource(sourceId,tab) {
   const assignmentSelect=document.getElementById("assignmentSource");
@@ -2356,6 +2404,14 @@ async function generateAssessmentDrafts(){
  finally{button.disabled=false;button.textContent="Generate drafts";}
 }
 document.getElementById("assessmentSourceSearch")?.addEventListener("input",renderAssessmentSourceQueue);
+document.getElementById("assessmentSourceList")?.addEventListener("click",event=>{
+  const extract=event.target.closest(".extract-lecture-text");
+  if(extract){extractLectureText(extract.dataset.sourceId);return;}
+  const open=event.target.closest("[data-open-source]");
+  if(open){const source=assessmentSources.find(item=>item.id===open.dataset.openSource);if(source)openAssessmentFile(source.file_url);return;}
+  const prepare=event.target.closest("[data-prepare-source]");
+  if(prepare)chooseAssessmentSource(prepare.dataset.prepareSource,prepare.dataset.prepareTab);
+});
 document.getElementById("refreshAssessmentSources")?.addEventListener("click",loadAssessmentData);
 
 /* CLINICAL RESOURCE MANAGEMENT */
