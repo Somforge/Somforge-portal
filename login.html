@@ -756,12 +756,14 @@ button,.btn,.submit-btn{font-size:14px!important;min-height:48px}
                     showMessage("We could not verify your account status. Please try again.");
                     loginButton.disabled=false; loginButton.textContent="Sign In"; return;
                 }
-                if(profile && profile.account_status==="rejected") {
+                if(profile && ["rejected","suspended"].includes(profile.account_status)) {
                     await supabaseClient.auth.signOut();
-                    showMessage("Your account application was not approved. Please contact the SOMFORGE team.");
+                    showMessage(profile.account_status==="suspended"
+                      ? "Your account has been suspended. Please contact the SOMFORGE team."
+                      : "Your account application was not approved. Please contact the SOMFORGE team.");
                     loginButton.disabled=false; loginButton.textContent="Sign In"; return;
                 }
-                showMessage(profile && profile.account_status==="pending" ? "Signed in. Your account is awaiting administrator approval." : "Sign in successful. Redirecting...","success");
+                showMessage("Sign in successful. Redirecting...","success");
                 loginButton.textContent="Please wait...";
                 window.location.replace(profile && profile.role === "admin" ? "admin.html" : "dashboard.html");
             } catch(error) {
