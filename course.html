@@ -630,6 +630,8 @@ button {
 .pdf-download-progress-top{display:flex;justify-content:space-between;gap:12px;color:#66717c;font-size:12px;font-weight:700}
 .pdf-download-track{height:8px;overflow:hidden;background:#e8e3da;border-radius:20px}
 .pdf-download-fill{height:100%;width:0;background:#9a8057;border-radius:20px;transition:width .12s linear}
+.pdf-download-progress.complete .pdf-download-fill{background:#24764d}
+.pdf-download-progress.complete .pdf-download-percent{color:#24764d}
 .pdf-download-progress-note{color:#66717c;font-size:11px;line-height:1.4}
 
 /* WRITTEN CONTENT */
@@ -1275,6 +1277,9 @@ async function downloadProtectedPdf(material, button, passwordPanel, progressPan
     const progressPercent = progressPanel.querySelector(".pdf-download-percent");
     const progressNote = progressPanel.querySelector(".pdf-download-progress-note");
     const progressTrack = progressPanel.querySelector(".pdf-download-track");
+    const progressLabel = progressPanel.querySelector(".pdf-download-progress-label");
+    progressPanel.classList.remove("complete");
+    progressLabel.textContent = "Downloading document";
     progressFill.style.width = "0%";
     progressPercent.textContent = "0%";
     progressNote.textContent = "Connecting securely...";
@@ -1348,7 +1353,10 @@ async function downloadProtectedPdf(material, button, passwordPanel, progressPan
         progressFill.style.width = "100%";
         progressPercent.textContent = "100%";
         progressTrack.setAttribute("aria-valuenow", "100");
-        progressNote.textContent = "Download ready.";
+        progressPanel.classList.add("complete");
+        progressLabel.textContent = "Download complete";
+        progressNote.textContent = "Your PDF is ready. The download has been started, and its password is shown below.";
+        progressTrack.setAttribute("aria-valuetext", "Download complete");
         const objectUrl = URL.createObjectURL(blob);
         const safeTitle = String(material.title || "SOMFORGE material")
             .replace(/[\\/:*?"<>|]+/g, "-")
@@ -1401,7 +1409,7 @@ async function downloadProtectedPdf(material, button, passwordPanel, progressPan
         row.append(value, copy);
         passwordPanel.append(heading, note, row);
         passwordPanel.hidden = false;
-        progressPanel.hidden = true;
+        progressPanel.hidden = false;
         button.textContent = "Download again";
     } catch (error) {
         passwordPanel.replaceChildren();
@@ -1650,7 +1658,7 @@ async function renderMaterials(category, panel) {
                 const progressPanel = document.createElement("div");
                 progressPanel.className = "pdf-download-progress";
                 progressPanel.hidden = true;
-                progressPanel.innerHTML = '<div class="pdf-download-progress-top"><span>Downloading document</span><span class="pdf-download-percent">0%</span></div><div class="pdf-download-track" role="progressbar" aria-label="File download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="pdf-download-fill"></div></div><p class="pdf-download-progress-note" aria-live="polite">Connecting securely...</p>';
+                progressPanel.innerHTML = '<div class="pdf-download-progress-top"><span class="pdf-download-progress-label">Downloading document</span><span class="pdf-download-percent">0%</span></div><div class="pdf-download-track" role="progressbar" aria-label="File download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="pdf-download-fill"></div></div><p class="pdf-download-progress-note" aria-live="polite">Connecting securely...</p>';
 
                 button.addEventListener("click", () =>
                     downloadProtectedPdf(material, button, passwordPanel, progressPanel)
