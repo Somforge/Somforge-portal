@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { createSupabaseContext } from "npm:@supabase/server@1";
 import { encryptPDF } from "npm:@pdfsmaller/pdf-encrypt@1.2.0";
 import "npm:pdf-lib@1.17.1";
 
@@ -87,12 +88,18 @@ Deno.serve(async (req: Request) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const publishableKey = keyFromEnv("SUPABASE_PUBLISHABLE_KEYS", "SUPABASE_ANON_KEY");
-    // Prefer the legacy JWT service-role key for supabase-js admin calls.
-    // New sb_secret_* keys belong in the apikey header and are not Bearer JWTs.
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || keyFromEnv("SUPABASE_SECRET_KEYS", "SUPABASE_SERVICE_ROLE_KEY");
-    if (!supabaseUrl || !publishableKey || !serviceKey) {
+    if (!supabaseUrl || !publishableKey) {
       console.error("Required Supabase function environment values are missing.");
       return jsonError("Secure downloads are not configured yet. Please contact the SOMFORGE administrator.", 503);
+    }
+
+    // Resolve the signed-in user and obtain Supabase's correctly configured
+    // privileged client. This supports both legacy service-role JWTs and the
+    // newer sb_secret_* API keys without treating a secret key as a Bearer JWT.
+    const { data: supabaseContext, error: contextError } = await createSupabaseContext(req, { auth: "user" });
+    if (contextError || !supabaseContext?.userClaims?.sub || !supabaseContext.supabaseAdmin) {
+      console.error("Supabase request context could not be created:", contextError?.message || "Missing authenticated context");
+      return jsonError("Your session is invalid. Please sign in again.", 401);
     }
 
     const userClient = createClient(supabaseUrl, publishableKey, {
@@ -172,10 +179,7 @@ Deno.serve(async (req: Request) => {
       return jsonError("The original document could not be retrieved. Please contact the SOMFORGE administrator.", 404);
     }
 
-    const adminClient = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: masterKey, error: keyError } = await adminClient
+    const { data: masterKey, error: keyError } = await supabaseContext.supabaseAdmin
       .rpc("get_somforge_pdf_password_key");
     if (keyError || typeof masterKey !== "string" || masterKey.length < 32) {
       console.error("SomForge PDF password key could not be retrieved:", keyError?.message || "Missing key");
