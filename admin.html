@@ -1727,10 +1727,23 @@ function safeFileName(name) {
     return name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-100) || "resource";
 }
 
-function getMaterialType(file) {
+async function getMaterialType(file) {
     const type = (file.type || "").toLowerCase();
-    const name = file.name.toLowerCase();
-    if (type === "application/pdf" || name.endsWith(".pdf")) return "pdf";
+    const name = (file.name || "").toLowerCase();
+
+    // Check the actual file contents so PDFs are still recognized when
+    // Android/browser metadata is incomplete or inconsistent.
+    try {
+        const headerBytes = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+        const headerText = new TextDecoder("ascii").decode(headerBytes);
+        if (headerText.includes("%PDF-")) return "pdf";
+    } catch (error) {
+        console.warn("Could not inspect file signature:", error);
+    }
+
+    // Do not accept a file as PDF based only on its name or MIME type
+    // when its contents do not contain a PDF signature.
+    if (type === "application/pdf" || name.endsWith(".pdf")) return null;
     if (type.startsWith("video/") || /\.(mp4|webm|mov)$/.test(name)) return "video";
     if (/\.(ppt|pptx)$/.test(name) || type.includes("presentation") || type.includes("powerpoint")) return "presentation";
     return null;
@@ -1748,7 +1761,7 @@ async function publishLearningMaterial(event) {
     const status = document.getElementById("uploadStatus");
     const button = document.getElementById("publishMaterialBtn");
     const course = courses.find(row => row.id === courseId);
-    const materialType = file && getMaterialType(file);
+    const materialType = file ? await getMaterialType(file) : null;
 
     if (!title) {
         status.textContent = "Enter a resource title.";
