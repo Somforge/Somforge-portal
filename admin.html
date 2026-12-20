@@ -1761,7 +1761,7 @@ function createUploadProgress(statusElement) {
     };
 }
 
-async function uploadFileWithProgress(file, path, statusElement) {
+async function uploadFileWithProgress(file, path, statusElement, contentType) {
     const progress = createUploadProgress(statusElement);
     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
     if (sessionError) throw sessionError;
@@ -1776,7 +1776,7 @@ async function uploadFileWithProgress(file, path, statusElement) {
         xhr.setRequestHeader("Authorization", "Bearer " + session.access_token);
         xhr.setRequestHeader("cache-control", "3600");
         xhr.setRequestHeader("x-upsert", "false");
-        xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+        xhr.setRequestHeader("Content-Type", contentType || file.type || "application/octet-stream");
         xhr.upload.addEventListener("progress", event => {
             if (event.lengthComputable) progress.update(event.loaded, event.total);
         });
@@ -1800,7 +1800,44 @@ async function uploadFileWithProgress(file, path, statusElement) {
 }
 
 function safeFileName(name) {
-    return name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-100) || "resource";
+    return String(name || "resource").normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-100) || "resource";
+}
+
+async function getUploadFileDetails(file) {
+    const originalName = String(file.name || "resource");
+    let filename = safeFileName(originalName);
+    let contentType = (file.type || "").toLowerCase() || "application/octet-stream";
+    const hasExtension = /\.[a-z0-9]{2,5}$/i.test(filename);
+
+    // Android document providers sometimes supply a numeric filename and
+    // generic MIME type. Detect PDFs from their bytes and restore both.
+    try {
+        const header = new TextDecoder("ascii").decode(
+            new Uint8Array(await file.slice(0, 1024).arrayBuffer())
+        );
+        if (header.includes("%PDF-")) {
+            if (!/\.pdf$/i.test(filename)) filename += ".pdf";
+            return { filename, contentType: "application/pdf" };
+        }
+    } catch (error) {
+        console.warn("Could not inspect upload file signature:", error);
+    }
+
+    // When the provider omits the extension, recover common document
+    // extensions from the browser-supplied MIME type.
+    if (!hasExtension) {
+        const mimeExtensions = {
+            "application/msword": ".doc",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+            "application/vnd.ms-powerpoint": ".ppt",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+            "image/jpeg": ".jpg",
+            "image/png": ".png"
+        };
+        const extension = mimeExtensions[contentType];
+        if (extension) filename += extension;
+    }
+    return { filename, contentType };
 }
 
 async function getMaterialType(file) {
@@ -1872,11 +1909,13 @@ async function publishLearningMaterial(event) {
         return;
     }
     button.disabled = true;
+    status.textContent = "Preparing file…";
+    const uploadDetails = await getUploadFileDetails(file);
     status.textContent = "Uploading file securely…";
-    const path = year + "/" + courseId + "/semester-" + term + "/" + category + "/" + Date.now() + "-" + safeFileName(file.name);
+    const path = year + "/" + courseId + "/semester-" + term + "/" + category + "/" + Date.now() + "-" + uploadDetails.filename;
     let uploadData;
     try {
-        uploadData = await uploadFileWithProgress(file, path, status);
+        uploadData = await uploadFileWithProgress(file, path, status, uploadDetails.contentType);
     } catch (uploadError) {
         status.textContent = "Upload failed: " + uploadError.message;
         button.disabled = false;
@@ -1930,7 +1969,7 @@ const clinicalYears=["Year 4","Year 5","Year 6"],clinicalSites=["KTH","NTH","Sol
 function scopeValues(selector,allId,values){return document.getElementById(allId).checked?values:Array.from(document.querySelectorAll(selector+":checked")).map(x=>x.value);}
 async function loadClinicalResources(){const list=document.getElementById("clinicalList");if(!list)return;list.innerHTML='<p class="empty">Loading…</p>';const {data,error}=await supabaseClient.from("clinical_resources").select("*").order("created_at",{ascending:false});if(error){list.innerHTML='<p class="empty">Could not load clinical resources.</p>';showMessage(error.message,"error");return;}clinicalResources=data||[];renderClinicalResources();}
 function renderClinicalResources(){const list=document.getElementById("clinicalList");if(!list)return;const q=(document.getElementById("clinicalSearch")?.value||"").toLowerCase();const rows=clinicalResources.filter(r=>[r.title,r.description,r.resource_type,...r.year_levels,...r.clinical_sites].join(" ").toLowerCase().includes(q));document.getElementById("clinicalCount").textContent=clinicalResources.length+" resource(s)";if(!rows.length){list.innerHTML='<p class="empty">No clinical resources yet.</p>';return;}list.innerHTML=rows.map(r=>'<article class="clinical-row"><div><h4>'+escapeHTML(r.title)+'</h4><p>'+escapeHTML(r.resource_type.replaceAll("_"," "))+' · '+escapeHTML(r.year_levels.join(", "))+' · '+escapeHTML(r.clinical_sites.join(", "))+'</p><p>'+(r.published?"Published":"Draft")+' · '+escapeHTML(r.description||"No description")+'</p></div><div><button class="btn btn-refresh" onclick="toggleClinicalPublish(\''+r.id+'\','+(!r.published)+')" type="button">'+(r.published?"Unpublish":"Publish")+'</button><button class="btn btn-suspend" onclick="deleteClinicalResource(\''+r.id+'\')" type="button">Delete</button></div></article>').join("");}
-async function saveClinicalResource(e){e.preventDefault();const title=document.getElementById("clinicalTitle").value.trim(),description=document.getElementById("clinicalDescription").value.trim(),type=document.getElementById("clinicalType").value,file=document.getElementById("clinicalFile").files[0],url=document.getElementById("clinicalUrl").value.trim(),solution=document.getElementById("clinicalSolution").value.trim(),years=scopeValues(".clinical-year","allClinicalYears",clinicalYears),sites=scopeValues(".clinical-site","allClinicalSites",clinicalSites),status=document.getElementById("clinicalUploadStatus"),btn=document.getElementById("saveClinicalBtn");if(!title||!years.length||!sites.length){status.textContent="Enter a title and select at least one year and site.";return;}if(["notes","document","past_paper","worked_solution"].includes(type)&&!file&&!solution){status.textContent="Choose a file or enter written solution text.";return;}if(["video","telegram","external_link"].includes(type)&&!url){status.textContent="Enter the resource URL.";return;}if(file&&file.size>50*1024*1024){status.textContent="File exceeds the 50 MB limit.";return;}if(url&&!/^https:\/\//i.test(url)){status.textContent="Use a secure https:// URL.";return;}btn.disabled=true;status.textContent=file?"Uploading file securely…":"Saving resource details…";let path=null;try{if(file){path="clinical/"+Date.now()+"-"+safeFileName(file.name);await uploadFileWithProgress(file,path,status);status.textContent="Saving resource details…";}const {data:{user}}=await supabaseClient.auth.getUser();const ins=await supabaseClient.from("clinical_resources").insert({title,description:description||null,resource_type:type,year_levels:years,clinical_sites:sites,file_url:path,external_url:url||null,solution_text:solution||null,published:document.getElementById("clinicalPublished").checked,created_by:user.id});if(ins.error){if(path)await supabaseClient.storage.from(STORAGE_BUCKET).remove([path]);throw ins.error;}document.getElementById("clinicalForm").reset();status.textContent="Resource saved.";await loadClinicalResources();showMessage("Clinical resource saved.");}catch(err){status.textContent="Save failed: "+err.message;}finally{btn.disabled=false;}}
+async function saveClinicalResource(e){e.preventDefault();const title=document.getElementById("clinicalTitle").value.trim(),description=document.getElementById("clinicalDescription").value.trim(),type=document.getElementById("clinicalType").value,file=document.getElementById("clinicalFile").files[0],url=document.getElementById("clinicalUrl").value.trim(),solution=document.getElementById("clinicalSolution").value.trim(),years=scopeValues(".clinical-year","allClinicalYears",clinicalYears),sites=scopeValues(".clinical-site","allClinicalSites",clinicalSites),status=document.getElementById("clinicalUploadStatus"),btn=document.getElementById("saveClinicalBtn");if(!title||!years.length||!sites.length){status.textContent="Enter a title and select at least one year and site.";return;}if(["notes","document","past_paper","worked_solution"].includes(type)&&!file&&!solution){status.textContent="Choose a file or enter written solution text.";return;}if(["video","telegram","external_link"].includes(type)&&!url){status.textContent="Enter the resource URL.";return;}if(file&&file.size>50*1024*1024){status.textContent="File exceeds the 50 MB limit.";return;}if(url&&!/^https:\/\//i.test(url)){status.textContent="Use a secure https:// URL.";return;}btn.disabled=true;status.textContent=file?"Uploading file securely…":"Saving resource details…";let path=null;try{if(file){const uploadDetails=await getUploadFileDetails(file);path="clinical/"+Date.now()+"-"+uploadDetails.filename;await uploadFileWithProgress(file,path,status,uploadDetails.contentType);status.textContent="Saving resource details…";}const {data:{user}}=await supabaseClient.auth.getUser();const ins=await supabaseClient.from("clinical_resources").insert({title,description:description||null,resource_type:type,year_levels:years,clinical_sites:sites,file_url:path,external_url:url||null,solution_text:solution||null,published:document.getElementById("clinicalPublished").checked,created_by:user.id});if(ins.error){if(path)await supabaseClient.storage.from(STORAGE_BUCKET).remove([path]);throw ins.error;}document.getElementById("clinicalForm").reset();status.textContent="Resource saved.";await loadClinicalResources();showMessage("Clinical resource saved.");}catch(err){status.textContent="Save failed: "+err.message;}finally{btn.disabled=false;}}
 async function toggleClinicalPublish(id,published){const {error}=await supabaseClient.from("clinical_resources").update({published,updated_at:new Date().toISOString()}).eq("id",id);if(error){showMessage(error.message,"error");return;}await loadClinicalResources();showMessage(published?"Resource published.":"Resource unpublished.");}
 async function deleteClinicalResource(id){const r=clinicalResources.find(x=>x.id===id);if(!r||!confirm("Delete this clinical resource?"))return;if(r.file_url){const {error}=await supabaseClient.storage.from(STORAGE_BUCKET).remove([r.file_url]);if(error){showMessage(error.message,"error");return;}}const {error}=await supabaseClient.from("clinical_resources").delete().eq("id",id);if(error){showMessage(error.message,"error");return;}await loadClinicalResources();showMessage("Clinical resource deleted.");}
 document.getElementById("clinicalForm")?.addEventListener("submit",saveClinicalResource);document.getElementById("clinicalSearch")?.addEventListener("input",renderClinicalResources);document.getElementById("refreshClinicalBtn")?.addEventListener("click",loadClinicalResources);document.querySelectorAll('.admin-nav a[data-view="clinical"]').forEach(link=>link.addEventListener("click",loadClinicalResources));
