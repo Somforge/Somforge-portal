@@ -1490,7 +1490,7 @@ async function loadTermMaterials() {
         .from("learning_materials")
         .select("*")
         .eq("course_id", currentCourse.id)
-        .eq("term", currentTerm)
+        .or("term.eq." + currentTerm + ",content_category.eq.course_guidance")
         .order("created_at", { ascending: false });
 
     if (error) {
