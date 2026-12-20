@@ -1144,23 +1144,14 @@ async function loadDashboard() {
         accountStatusElement.textContent = accountStatus.charAt(0).toUpperCase() + accountStatus.slice(1);
         accountStatusElement.className = "overview-value status-pill " + accountStatus;
 
-        if (!approved) {
-
-            const subscriptionStatusElement = document.getElementById("subscriptionStatus");
-            subscriptionStatusElement.textContent = "Unavailable";
-            subscriptionStatusElement.className = "overview-value status-pill unavailable";
-
+        if (["suspended", "rejected"].includes(profile.account_status)) {
+            document.getElementById("subscriptionStatus").textContent = "Unavailable";
+            document.getElementById("subscriptionStatus").className = "overview-value status-pill unavailable";
             document.getElementById("subscriptionDetail").textContent =
-                profile.account_status === "rejected"
-                    ? "Registration not approved"
-                    : "Awaiting account approval";
-
+                profile.account_status === "suspended" ? "Account suspended" : "Registration not approved";
             accessMessage.textContent = profile.account_status === "suspended"
                 ? "Your account has been suspended. Please contact the SOMFORGE administrator for assistance."
-                : profile.account_status === "rejected"
-                    ? "Your registration was not approved. Please contact the SOMFORGE administrator for assistance."
-                    : "Your account is awaiting administrator approval. Please check again after the administrator has approved it.";
-
+                : "Your registration was not approved. Please contact the SOMFORGE administrator for assistance.";
             return;
         }
 
@@ -1288,7 +1279,7 @@ async function loadCourseNavigation(){
   const {data:{session},error:userError}=await supabaseClient.auth.getSession();const user=session?.user;
   if(userError||!user){list.innerHTML='<li><span class="course-nav-loading">Sign in to view courses</span></li>';return;}
   const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("year_level,account_status,clinical_site").eq("id",user.id).single();
-  if(profileError||!profile||profile.account_status!=="approved"||!profile.year_level){
+  if(profileError||!profile||["suspended","rejected"].includes(profile.account_status)||!profile.year_level){
    list.innerHTML='<li><span class="course-nav-loading">Courses appear after account approval</span></li>';return;
   }
   if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){
