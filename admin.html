@@ -938,8 +938,10 @@ input,select,textarea{font-size:15px;min-height:42px}
           <div class="assessment-view active" id="assessment-quizzes">
             <div class="content-layout assessment-layout">
               <form id="quizDraftForm" class="content-form">
-                <span class="panel-kicker">NEW TOPIC QUIZ DRAFT</span><h3>Create examination-style quiz</h3>
-                <label for="quizSource">Source lecture / learning material</label><select id="quizSource" required><option value="">Choose a lecture document</option></select>
+                <span class="panel-kicker">QUIZ DRAFT BUILDER</span><h3>Create a quiz draft</h3>
+                <label for="quizType">Quiz format</label><select id="quizType"><option value="topical">Topical Quiz · based on one lecture</option><option value="examination">Examination Practice · full past-paper Section A</option></select>
+                <div id="examMetadataFields" hidden><label for="examYear">Examination year</label><input id="examYear" type="number" min="2000" max="2100" placeholder="e.g. 2024"><label for="examProgramme">Programme</label><select id="examProgramme"><option value="">Choose programme</option><option>MBChB</option><option>Biomedical Science</option><option>BDS</option><option>Other</option></select><label for="examPaperName">Paper / examination name</label><input id="examPaperName" maxlength="120" placeholder="e.g. Test One / End of Year Examination"></div>
+                <label for="quizSource">Source PDF</label><select id="quizSource" required><option value="">Choose a lecture document</option></select>
                 <label for="quizTitle">Quiz title</label><input id="quizTitle" maxlength="160" required placeholder="e.g. Carbohydrate metabolism quiz">
                 <label for="quizInstructions">Instructions <span>(optional)</span></label><textarea id="quizInstructions" rows="2" placeholder="Choose the single best answer for each question."></textarea>
                 <div class="form-grid">
@@ -2064,13 +2066,13 @@ let assessmentExtractions = [];
 let assessmentQuestionCount = 0;
 
 function assessmentSourceOptions() {
-  const options = assessmentSources.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + ' · ' + escapeHTML(m.year_level) + '</option>').join("");
+  const options = assessmentSources.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + ' · ' + escapeHTML(m.content_category==="past_paper"?"Past Paper":"Lecture") + ' · ' + escapeHTML(m.year_level||"Year not set") + '</option>').join("");
   const aiSelect=document.getElementById("aiAssessmentSource"); if(aiSelect){const previous=aiSelect.value;aiSelect.innerHTML='<option value="">Choose a lecture PDF</option>'+options;if(assessmentSources.some(m=>m.id===previous))aiSelect.value=previous;}
   ["quizSource"].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       const previous = el.value;
-      el.innerHTML = '<option value="">Choose a lecture document</option>' + options;
+      el.innerHTML = '<option value="">Choose a lecture or past paper PDF</option>' + options;
       if (assessmentSources.some(m => m.id === previous)) el.value = previous;
     }
   });
@@ -2079,7 +2081,7 @@ async function loadAssessmentData() {
   const quizList = document.getElementById("quizDraftList");
   if (quizList) quizList.innerHTML = '<p class="empty">Loading quizzes…</p>';
   const [sources, quizzes, extractions] = await Promise.all([
-    supabaseClient.from("learning_materials").select("id,title,file_url,year_level,course_id,term,content_category,created_at").eq("content_category","course_document").order("created_at",{ascending:false}),
+    supabaseClient.from("learning_materials").select("id,title,file_url,year_level,course_id,term,content_category,created_at").in("content_category",["course_document","past_paper"]).order("created_at",{ascending:false}),
     supabaseClient.from("topic_quizzes").select("*").order("created_at",{ascending:false}),
     supabaseClient.from("lecture_text_extractions").select("source_material_id,page_count,character_count,extraction_status,updated_at")
   ]);
@@ -2104,21 +2106,22 @@ function renderAssessmentSourceQueue() {
   if(!list)return;
   const query=(document.getElementById("assessmentSourceSearch")?.value||"").trim().toLowerCase();
   const rows=assessmentSources.filter(source=>[source.title,source.year_level,"Semester "+source.term].join(" ").toLowerCase().includes(query));
-  if(count)count.textContent=rows.length+" of "+assessmentSources.length+" lecture document(s)";
+  if(count)count.textContent=rows.length+" of "+assessmentSources.length+" lecture / past paper PDF(s)";
   if(!rows.length){list.innerHTML='<p class="empty">No matching lecture documents.</p>';return;}
   list.innerHTML=rows.map(source=>{
     const quizzes=assessmentQuizzes.filter(item=>item.source_material_id===source.id);
-    const quizLabel=quizzes.length?quizzes.length+" quiz(zes) · "+quizzes.map(x=>x.status).join(", "):"Quiz needed";
+    const quizLabel=quizzes.length?quizzes.length+" quiz(zes) · "+quizzes.map(x=>(x.quiz_type==="examination"?"Exam practice":"Topical")+" "+x.status).join(", "):"Quiz needed";
     const extraction=assessmentExtractions.find(item=>item.source_material_id===source.id);
     const extractionLabel=extraction?"Text extracted · "+extraction.page_count+" pages":"Text not extracted";
-    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level)+' · Semester '+escapeHTML(source.term)+'</p><div class="assessment-source-status"><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span><span class="'+(extraction?'has-assessment':'needs-assessment')+'">'+escapeHTML(extractionLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" data-open-source="'+source.id+'">Open lecture PDF</button><button type="button" class="extract-lecture-text" data-source-id="'+source.id+'">'+(extraction?'Re-extract text':'Extract lecture text')+'</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="quizzes">Prepare quiz</button></div><p class="extraction-status" id="extract-status-'+source.id+'" role="status"></p></article>';
+    const isPaper=source.content_category==="past_paper";
+    return '<article class="assessment-source-row"><div class="assessment-source-main"><h3>'+escapeHTML(source.title)+'</h3><p>'+escapeHTML(source.year_level||"Year not set")+(isPaper?" · Past Paper":" · Semester "+escapeHTML(source.term))+'</p><div class="assessment-source-status"><span class="'+(quizzes.length?'has-assessment':'needs-assessment')+'">'+escapeHTML(quizLabel)+'</span><span class="'+(extraction?'has-assessment':'needs-assessment')+'">'+escapeHTML(extractionLabel)+'</span></div></div><div class="assessment-source-actions"><button type="button" class="archive-assessment" data-open-source="'+source.id+'">Open PDF</button><button type="button" class="extract-lecture-text" data-source-id="'+source.id+'">'+(extraction?'Re-extract text':'Extract lecture text')+'</button><button type="button" class="archive-assessment" data-prepare-source="'+source.id+'" data-prepare-tab="quizzes">'+(isPaper?"Prepare exam practice":"Prepare topical quiz")+'</button></div><p class="extraction-status" id="extract-status-'+source.id+'" role="status"></p></article>';
   }).join("");
 }
 async function extractLectureText(sourceId) {
   const source=assessmentSources.find(item=>item.id===sourceId);
   const status=document.getElementById("extract-status-"+sourceId);
   const button=document.querySelector('.extract-lecture-text[data-source-id="'+sourceId+'"]');
-  if(!source||!source.file_url){if(status)status.textContent="Lecture file path is unavailable.";return;}
+  if(!source||!source.file_url){if(status)status.textContent="PDF file path is unavailable.";return;}
   if(!window.pdfjsLib){if(status)status.textContent="PDF extraction library did not load. Refresh and try again.";return;}
   const existing=assessmentExtractions.find(item=>item.source_material_id===sourceId);
   if(existing?.extraction_status==="complete" && !confirm("Text has already been extracted for this lecture. Re-extract it anyway?"))return;
@@ -2234,6 +2237,8 @@ async function saveAssignmentDraft(event) {
     const {data:{user}} = await supabaseClient.auth.getUser();
     const {error} = await supabaseClient.from("course_assignments").insert({
       source_material_id:source.id,course_id:source.course_id,year_level:source.year_level,term:source.term,
+      quiz_type:quizType,exam_year:quizType==="examination"?examYear:null,
+      exam_programme:quizType==="examination"?examProgramme:null,exam_paper_name:quizType==="examination"?examPaperName:null,
       title:document.getElementById("assignmentTitle").value.trim() || assignmentFile.name,
       assignment_file_path:assignmentPath,solutions_file_path:solutionPath,
       deadline_at:deadline.toISOString(),solutions_release_at:release ? release.toISOString() : null,
@@ -2262,8 +2267,13 @@ async function saveQuizDraft(event) {
   const form=event.currentTarget,button=document.getElementById("saveQuizDraft"),status=document.getElementById("quizStatus");
   const source=assessmentSources.find(x=>x.id===document.getElementById("quizSource").value);
   const cards=Array.from(document.querySelectorAll("#quizQuestionBuilder .question-card"));
-  if(!source){status.textContent="Choose a source lecture document.";return;}
+  if(!source){status.textContent="Choose a source lecture or past paper PDF.";return;}
   if(!cards.length){status.textContent="Add at least one question before saving.";return;}
+  const quizType=document.getElementById("quizType")?.value||"topical";
+  const examYear=Number(document.getElementById("examYear")?.value||0);
+  const examProgramme=document.getElementById("examProgramme")?.value.trim()||"";
+  const examPaperName=document.getElementById("examPaperName")?.value.trim()||"";
+  if(quizType==="examination" && (source.content_category!=="past_paper" || !examYear || !examProgramme || !examPaperName)){status.textContent="For Examination Practice, choose a Past Paper PDF and complete the examination year, programme and paper name.";return;}
   const questions=cards.map(card=>({question_text:card.querySelector(".question-text").value.trim(),options:["A","B","C","D"].map(letter=>card.querySelector(".option-"+letter.toLowerCase()).value.trim()),correct_option:card.querySelector(".correct-option").value,explanation:card.querySelector(".question-explanation").value.trim()}));
   if(questions.some(q=>!q.question_text||q.options.some(x=>!x))) {status.textContent="Complete the question text and all four answer options.";return;}
   button.disabled=true;status.textContent="Saving quiz draft and answer key…";
@@ -2287,7 +2297,7 @@ async function saveQuizDraft(event) {
       const {error:keyError}=await supabaseClient.from("quiz_answer_keys").insert({question_id:question.id,correct_option:q.correct_option});
       if(keyError)throw keyError;
     }
-    form.reset();document.getElementById("quizQuestionBuilder").innerHTML="";assessmentQuestionCount=0;addQuizQuestionCard();
+    form.reset();document.getElementById("examMetadataFields")?.setAttribute("hidden","");document.getElementById("quizQuestionBuilder").innerHTML="";assessmentQuestionCount=0;addQuizQuestionCard();
     document.getElementById("quizTimeLimit").value="20";document.getElementById("quizAttempts").value="1";
     status.textContent="Quiz and protected answer key saved as a private draft.";
     showMessage("Quiz draft created. Review the questions before publishing.");await loadAssessmentData();
@@ -2372,6 +2382,7 @@ document.getElementById("assessmentSourceList")?.addEventListener("click",event=
   if(prepare)chooseAssessmentSource(prepare.dataset.prepareSource,prepare.dataset.prepareTab);
 });
 document.getElementById("refreshAssessmentSources")?.addEventListener("click",loadAssessmentData);
+document.getElementById("quizType")?.addEventListener("change",function(){const exam=this.value==="examination";document.getElementById("examMetadataFields").hidden=!exam;document.getElementById("quizTimeLimit").value=exam?"60":"20";document.getElementById("quizInstructions").value=exam?"Answer all questions in Section A. Questions and options follow the original examination order.":"Choose the single best answer for each question.";});
 
 /* CLINICAL RESOURCE MANAGEMENT */
 const clinicalYears=["Year 4","Year 5","Year 6"],clinicalSites=["KTH","NTH","Solwezi","Chingola"];let clinicalResources=[];
