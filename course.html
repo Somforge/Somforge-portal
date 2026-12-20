@@ -625,6 +625,12 @@ button {
 .pdf-password-copy{border:1px solid #c5a166;background:#fffdf9;color:#604a28;border-radius:5px;padding:8px 12px;font-size:12px;font-weight:800;min-height:38px}
 .pdf-password-copy:hover{background:#f1e8d8}
 .pdf-download-error{color:#a12c24;font-size:13px;line-height:1.5}
+.pdf-download-progress{display:grid;gap:7px;width:min(100%,360px);margin-top:12px}
+.pdf-download-progress[hidden]{display:none}
+.pdf-download-progress-top{display:flex;justify-content:space-between;gap:12px;color:#66717c;font-size:12px;font-weight:700}
+.pdf-download-track{height:8px;overflow:hidden;background:#e8e3da;border-radius:20px}
+.pdf-download-fill{height:100%;width:0;background:#9a8057;border-radius:20px;transition:width .12s linear}
+.pdf-download-progress-note{color:#66717c;font-size:11px;line-height:1.4}
 
 /* WRITTEN CONTENT */
 
@@ -1261,10 +1267,16 @@ function showMessage(container, message, isError = false) {
 
 /* PASSWORD-PROTECTED PDF DOWNLOADS */
 
-async function downloadProtectedPdf(material, button, passwordPanel) {
-    const originalLabel = button.textContent;
+async function downloadProtectedPdf(material, button, passwordPanel, progressPanel) {
     button.disabled = true;
-    button.textContent = "Preparing download...";
+    button.textContent = "Starting download...";
+    progressPanel.hidden = false;
+    const progressFill = progressPanel.querySelector(".pdf-download-fill");
+    const progressPercent = progressPanel.querySelector(".pdf-download-percent");
+    const progressNote = progressPanel.querySelector(".pdf-download-progress-note");
+    progressFill.style.width = "0%";
+    progressPercent.textContent = "0%";
+    progressNote.textContent = "Connecting securely...";
 
     try {
         const { data: sessionData, error: sessionError } =
@@ -1302,7 +1314,38 @@ async function downloadProtectedPdf(material, button, passwordPanel) {
             throw new Error("The document was prepared, but its password could not be retrieved. Please try again.");
         }
 
-        const blob = await response.blob();
+        button.textContent = "Downloading...";
+        const totalBytes = Number(response.headers.get("Content-Length")) || 0;
+        let blob;
+        if (response.body && response.body.getReader) {
+            const reader = response.body.getReader();
+            const chunks = [];
+            let receivedBytes = 0;
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                chunks.push(value);
+                receivedBytes += value.byteLength;
+                if (totalBytes > 0) {
+                    const percent = Math.min(100, Math.round((receivedBytes / totalBytes) * 100));
+                    progressFill.style.width = percent + "%";
+                    progressPercent.textContent = percent + "%";
+                    progressNote.textContent = "Downloaded " +
+                        (receivedBytes / 1048576).toFixed(2) + " of " +
+                        (totalBytes / 1048576).toFixed(2) + " MB";
+                } else {
+                    progressNote.textContent = "Downloaded " +
+                        (receivedBytes / 1048576).toFixed(2) + " MB";
+                }
+            }
+            blob = new Blob(chunks, { type: response.headers.get("Content-Type") || "application/pdf" });
+        } else {
+            progressNote.textContent = "Downloading document...";
+            blob = await response.blob();
+        }
+        progressFill.style.width = "100%";
+        progressPercent.textContent = "100%";
+        progressNote.textContent = "Download ready.";
         const objectUrl = URL.createObjectURL(blob);
         const safeTitle = String(material.title || "SOMFORGE material")
             .replace(/[\\/:*?"<>|]+/g, "-")
@@ -1355,6 +1398,7 @@ async function downloadProtectedPdf(material, button, passwordPanel) {
         row.append(value, copy);
         passwordPanel.append(heading, note, row);
         passwordPanel.hidden = false;
+        progressPanel.hidden = true;
         button.textContent = "Download again";
     } catch (error) {
         passwordPanel.replaceChildren();
@@ -1363,6 +1407,7 @@ async function downloadProtectedPdf(material, button, passwordPanel) {
         message.textContent = error.message || "Unable to download this document.";
         passwordPanel.appendChild(message);
         passwordPanel.hidden = false;
+        progressPanel.hidden = true;
         button.textContent = "Try again";
     } finally {
         button.disabled = false;
@@ -1599,11 +1644,17 @@ async function renderMaterials(category, panel) {
                 passwordPanel.className = "pdf-password-panel";
                 passwordPanel.hidden = true;
 
+                const progressPanel = document.createElement("div");
+                progressPanel.className = "pdf-download-progress";
+                progressPanel.hidden = true;
+                progressPanel.innerHTML = '<div class="pdf-download-progress-top"><span>Downloading document</span><span class="pdf-download-percent">0%</span></div><div class="pdf-download-track" role="progressbar" aria-label="File download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="pdf-download-fill"></div></div><p class="pdf-download-progress-note" aria-live="polite">Connecting securely...</p>';
+
                 button.addEventListener("click", () =>
-                    downloadProtectedPdf(material, button, passwordPanel)
+                    downloadProtectedPdf(material, button, passwordPanel, progressPanel)
                 );
 
                 actions.appendChild(button);
+                actions.appendChild(progressPanel);
                 info.appendChild(passwordPanel);
                 card.appendChild(actions);
             } else {
