@@ -1006,6 +1006,25 @@ body{font-size:16px}
 .guidance-section li{font-size:15px;line-height:1.7;margin:0 0 9px;color:#34495a}
 @media(max-width:600px){.guidance-document{padding:17px 16px;margin-top:13px}.guidance-section h4{font-size:17px}.guidance-section p,.guidance-section li{font-size:15px;line-height:1.75}}
 
+
+.topic-quiz-player{width:100%;display:grid;gap:18px}
+.topic-quiz-player h3{font-family:"Playfair Display",Georgia,serif;font-size:22px;font-weight:500;color:var(--navy)}
+.quiz-timer{position:sticky;top:78px;z-index:4;padding:11px 14px;background:#f1e8d8;border:1px solid #e4d8c3;border-radius:7px;color:#604a28;font-weight:800}
+.quiz-timer.urgent{background:#fff0ed;border-color:#e8b6ae;color:#a12c24}
+.quiz-question-list{display:grid;gap:14px}
+.quiz-question{min-width:0;border:1px solid var(--border);border-radius:8px;padding:16px;background:#fffdf9}
+.quiz-question legend{padding:0 5px;color:var(--navy);font-weight:800;line-height:1.6}
+.quiz-option{display:flex;align-items:flex-start;gap:10px;padding:11px 9px;border-top:1px solid #eee9e0;cursor:pointer;line-height:1.5}
+.quiz-option input{margin-top:4px;accent-color:#8b7046}
+.quiz-result-score{font-size:23px;font-weight:800;color:var(--navy);margin-top:12px}
+.quiz-result-percent{font-family:"Playfair Display",Georgia,serif;font-size:38px;color:#8b7046}
+.quiz-review-heading{margin-top:14px;color:var(--navy)}
+.quiz-review-item{padding:15px 0;border-top:1px solid var(--border);display:grid;gap:8px}
+.quiz-review-item h4{color:var(--navy);line-height:1.5}
+.quiz-review-item p{font-size:13px;line-height:1.6}
+.quiz-correct{color:#24764d;font-weight:800}
+.quiz-incorrect{color:#a12c24;font-weight:800}
+@media(max-width:680px){.quiz-timer{top:68px}.quiz-question{padding:13px}}
 </style>
 <style id="somforge-readability-refinement">
 /* SomForge readability refinement */
@@ -1228,6 +1247,7 @@ const CATEGORIES = {
 let currentCourse = null;
 let currentTerm = 1;
 let currentMaterials = [];
+let currentQuizzes = [];
 let activeCategory = null;
 let studentHasActiveSubscription = false;
 
@@ -1499,6 +1519,21 @@ async function loadTermMaterials() {
 
     currentMaterials = data || [];
 
+    const { data: quizzes, error: quizError } = await supabaseClient
+        .from("topic_quizzes")
+        .select("id,title,instructions,time_limit_seconds,max_attempts,available_from,available_until,status")
+        .eq("course_id", currentCourse.id)
+        .eq("term", currentTerm)
+        .eq("status", "published")
+        .order("created_at", { ascending: false });
+
+    if (quizError) {
+        console.error("Quiz listing error:", quizError);
+        currentQuizzes = [];
+    } else {
+        currentQuizzes = quizzes || [];
+    }
+
     renderCategories();
 }
 
@@ -1510,7 +1545,10 @@ function renderCategories() {
 
     Object.keys(CATEGORIES).forEach(category => {
         const details = CATEGORIES[category];
-        const materials = currentMaterials.filter(material => {
+        const materials = category === "quiz" ? currentQuizzes.filter(quiz => {
+            if (!searchQuery) return true;
+            return [quiz.title || "", quiz.instructions || ""].join(" ").toLowerCase().includes(searchQuery);
+        }) : currentMaterials.filter(material => {
             if (material.content_category !== category) return false;
             if (!searchQuery) return true;
             return [material.title || "", material.description || "", material.written_text || ""]
@@ -1578,6 +1616,178 @@ function renderCategories() {
 }
 
 
+
+/* STUDENT TOPIC QUIZZES — questions and answer keys are served by the protected Edge Function. */
+function renderTopicQuizzes(panel) {
+    panel.replaceChildren();
+    const list = document.createElement("div");
+    list.className = "material-list";
+    panel.appendChild(list);
+    const query = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
+    const quizzes = currentQuizzes.filter(q => !query || [q.title || "", q.instructions || ""].join(" ").toLowerCase().includes(query));
+    if (!quizzes.length) {
+        showMessage(list, "No published quizzes are available for this semester yet.");
+        return;
+    }
+    quizzes.forEach(quiz => {
+        const card = document.createElement("article");
+        card.className = "material-card";
+        const info = document.createElement("div");
+        info.className = "material-details";
+        const title = document.createElement("h3");
+        title.textContent = quiz.title;
+        const description = document.createElement("p");
+        description.textContent = quiz.instructions || "Test your understanding of this topic.";
+        const meta = document.createElement("div");
+        meta.className = "material-meta";
+        meta.textContent = Math.round((quiz.time_limit_seconds || 900) / 60) + " minutes · " + (quiz.max_attempts || 1) + " permitted attempt(s)";
+        info.append(title, description, meta);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "material-button";
+        button.textContent = "Start quiz";
+        button.addEventListener("click", () => beginTopicQuiz(quiz, card, button));
+        card.append(info, button);
+        list.appendChild(card);
+    });
+}
+
+async function beginTopicQuiz(quiz, card, startButton) {
+    startButton.disabled = true;
+    startButton.textContent = "Loading quiz...";
+    const { data, error } = await supabaseClient.functions.invoke("topic-quiz", {
+        body: { action: "start", quiz_id: quiz.id }
+    });
+    if (error || data?.error) {
+        startButton.disabled = false;
+        startButton.textContent = "Start quiz";
+        showMessage(card, data?.error || error?.message || "Unable to start this quiz. Please try again.", true);
+        return;
+    }
+    const area = document.createElement("section");
+    area.className = "topic-quiz-player";
+    card.replaceChildren(area);
+    const heading = document.createElement("h3");
+    heading.textContent = data.quiz.title;
+    const status = document.createElement("div");
+    status.className = "quiz-timer";
+    status.setAttribute("aria-live", "polite");
+    area.append(heading, status);
+    const form = document.createElement("form");
+    form.className = "quiz-question-list";
+    const selected = new Map();
+    data.questions.forEach((question, index) => {
+        const field = document.createElement("fieldset");
+        field.className = "quiz-question";
+        const legend = document.createElement("legend");
+        legend.textContent = (index + 1) + ". " + question.question_text;
+        field.appendChild(legend);
+        question.options.forEach(option => {
+            const label = document.createElement("label");
+            label.className = "quiz-option";
+            const radio = document.createElement("input");
+            radio.type = "radio";
+            radio.name = "question-" + question.id;
+            radio.value = option.key;
+            radio.addEventListener("change", () => selected.set(question.id, option.key));
+            const text = document.createElement("span");
+            text.textContent = option.key + ". " + option.text;
+            label.append(radio, text);
+            field.appendChild(label);
+        });
+        form.appendChild(field);
+    });
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.className = "material-button";
+    submit.textContent = "Submit answers";
+    form.appendChild(submit);
+    area.appendChild(form);
+
+    let remaining = Number(data.attempt.remaining_seconds || data.quiz.time_limit_seconds);
+    const updateClock = () => {
+        const mins = Math.floor(remaining / 60);
+        const secs = remaining % 60;
+        status.textContent = "Time remaining: " + mins + ":" + String(secs).padStart(2, "0");
+        if (remaining <= 60) status.classList.add("urgent");
+    };
+    updateClock();
+    let finished = false;
+    const timer = setInterval(() => {
+        remaining--;
+        updateClock();
+        if (remaining <= 0 && !finished) {
+            finished = true;
+            clearInterval(timer);
+            submitQuiz();
+        }
+    }, 1000);
+
+    async function submitQuiz() {
+        if (submit.disabled) return;
+        submit.disabled = true;
+        submit.textContent = "Marking...";
+        const { data: resultData, error: submitError } = await supabaseClient.functions.invoke("topic-quiz", {
+            body: {
+                action: "submit", quiz_id: quiz.id, attempt_id: data.attempt.id,
+                responses: Array.from(selected.entries()).map(([question_id, selected_option]) => ({ question_id, selected_option }))
+            }
+        });
+        clearInterval(timer);
+        finished = true;
+        if (submitError || resultData?.error) {
+            submit.disabled = false;
+            submit.textContent = "Try submission again";
+            showMessage(area, resultData?.error || submitError?.message || "Your answers could not be submitted. Please try again.", true);
+            return;
+        }
+        renderQuizResult(area, resultData.result);
+    }
+    form.addEventListener("submit", event => {
+        event.preventDefault();
+        if (finished) return;
+        finished = true;
+        clearInterval(timer);
+        submitQuiz();
+    });
+}
+
+function renderQuizResult(container, result) {
+    container.replaceChildren();
+    const heading = document.createElement("h3");
+    heading.textContent = "Quiz results";
+    const score = document.createElement("div");
+    score.className = "quiz-result-score";
+    score.textContent = result.correct_count + " / " + result.total_questions + " correct";
+    const percent = document.createElement("div");
+    percent.className = "quiz-result-percent";
+    percent.textContent = result.score_percent + "%";
+    const time = document.createElement("p");
+    time.className = "material-meta";
+    time.textContent = "Time taken: " + Math.floor(result.duration_seconds / 60) + " min " + (result.duration_seconds % 60) + " sec";
+    container.append(heading, score, percent, time);
+    const reviewTitle = document.createElement("h4");
+    reviewTitle.className = "quiz-review-heading";
+    reviewTitle.textContent = "Answer review";
+    container.appendChild(reviewTitle);
+    (result.questions || []).forEach((q, index) => {
+        const item = document.createElement("article");
+        item.className = "quiz-review-item";
+        const question = document.createElement("h4");
+        question.textContent = (index + 1) + ". " + q.question_text;
+        const outcome = document.createElement("p");
+        outcome.className = q.is_correct ? "quiz-correct" : "quiz-incorrect";
+        outcome.textContent = q.is_correct ? "Correct" : "Incorrect · Correct answer: " + q.correct_option;
+        item.append(question, outcome);
+        if (q.explanation) {
+            const explanation = document.createElement("p");
+            explanation.textContent = q.explanation;
+            item.appendChild(explanation);
+        }
+        container.appendChild(item);
+    });
+}
+
 /* DISPLAY MATERIALS INSIDE THE SELECTED CATEGORY */
 
 async function renderMaterials(category, panel) {
@@ -1597,6 +1807,11 @@ async function renderMaterials(category, panel) {
     panel.appendChild(list);
 
     const query = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
+    if (category === "quiz") {
+        renderTopicQuizzes(panel);
+        return;
+    }
+
     const materials = currentMaterials.filter(material => {
         if (material.content_category !== category) return false;
         if (!query) return true;
