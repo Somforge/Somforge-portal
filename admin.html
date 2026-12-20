@@ -673,7 +673,7 @@ td small{font-size:12px;line-height:1.5}
 
 .scope-options{display:flex;flex-wrap:wrap;gap:9px 15px;padding:10px 12px;background:#f8f5ef;border:1px solid var(--border);border-radius:6px}.scope-options label,.publish-toggle{display:flex!important;align-items:center;gap:7px;margin:0!important;font-weight:500!important}.scope-options input,.publish-toggle input{width:auto!important}.publish-toggle{margin-top:16px!important}.clinical-row{padding:14px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.clinical-row h4{font-size:13px;color:var(--navy);margin-bottom:6px}.clinical-row p{font-size:11px;line-height:1.6;color:var(--muted)}.clinical-row .btn{white-space:nowrap}
 .scope-options{display:flex;flex-wrap:wrap;gap:9px 15px;padding:10px;background:#f8f5ef;border:1px solid var(--border);border-radius:6px}.scope-options label,.publish-toggle{display:flex!important;align-items:center;gap:7px;margin:0!important;font-weight:500!important}.scope-options input,.publish-toggle input{width:auto!important}.publish-toggle{margin-top:16px!important}.clinical-row{padding:14px 0;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.clinical-row h4{font-size:13px;color:var(--navy);margin-bottom:6px}.clinical-row p{font-size:11px;line-height:1.6;color:var(--muted)}.clinical-row .btn{white-space:nowrap}
-.assessment-notice{display:flex;gap:12px;align-items:flex-start;margin:0 0 20px;padding:16px 18px;border:1px solid #e4d7c1;border-left:4px solid #c5a166;border-radius:8px;background:#fbf8f1;color:#596777;font-size:13px;line-height:1.65}
+.assessment-generate-bar{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:22px;align-items:center;padding:20px;margin:0 0 22px;background:#f7faf9;border:1px solid #dbe8e3;border-radius:9px}.assessment-generate-bar h3{font:500 20px "Playfair Display",Georgia,serif;color:var(--admin-ink);margin:5px 0}.assessment-generate-bar p{font-size:12px;line-height:1.6;color:var(--admin-muted)}.assessment-generate-controls select{width:100%;margin-bottom:10px}.assessment-generate-controls .publish-btn{width:100%}.assessment-generate-controls .upload-status{margin-top:8px}@media(max-width:700px){.assessment-generate-bar{grid-template-columns:1fr}}.assessment-notice{display:flex;gap:12px;align-items:flex-start;margin:0 0 20px;padding:16px 18px;border:1px solid #e4d7c1;border-left:4px solid #c5a166;border-radius:8px;background:#fbf8f1;color:#596777;font-size:13px;line-height:1.65}
 .assessment-notice strong{color:#14263a;white-space:nowrap}
 .assessment-tabs{display:flex;gap:8px;margin:0 0 18px;border-bottom:1px solid var(--admin-line)}
 .assessment-tab{border:0;border-bottom:3px solid transparent;background:transparent;color:var(--admin-muted);padding:12px 17px;font-weight:700;cursor:pointer}
@@ -913,7 +913,7 @@ input,select,textarea{font-size:15px;min-height:42px}
 
         <section class="admin-view" id="view-assessments" data-page="assessments">
           <div class="page-heading"><span class="panel-kicker">ASSESSMENT WORKSPACE</span><h1>Assignments &amp; quizzes</h1><p>Prepare, review and approve assessment drafts before students can access them. Drafts remain private until you publish them.</p></div>
-          <div class="assessment-notice"><strong>Admin review required</strong><span>Automatic extraction and AI question generation are not connected yet. For now, this workspace lets you create and review drafts manually; the document-processing step will be connected separately.</span></div>
+          <div class="assessment-notice"><strong>Admin review required</strong><span>AI-generated assessments are saved privately as drafts. Review the assignment, worked solutions and every MCQ before publishing. PDF lectures up to 22 MB are supported.</span></div><div class="assessment-generate-bar"><div><span class="panel-kicker">AI LECTURE PROCESSING</span><h3>Generate assessment drafts from a lecture</h3><p>Select a SomForge Notes PDF. The system prepares a separate assignment PDF, worked-solutions PDF and topic quiz for review.</p></div><div class="assessment-generate-controls"><select id="aiAssessmentSource"><option value="">Choose a lecture PDF</option></select><button class="publish-btn" id="generateAssessmentDrafts" type="button">Generate drafts</button><p id="aiGenerationStatus" class="upload-status" role="status"></p></div></div>
           <div class="assessment-tabs" role="tablist" aria-label="Assessment sections">
             <button type="button" class="assessment-tab active" data-assessment-tab="assignments">Assignments</button>
             <button type="button" class="assessment-tab" data-assessment-tab="quizzes">Topic quizzes</button>
@@ -2066,6 +2066,7 @@ let assessmentQuestionCount = 0;
 
 function assessmentSourceOptions() {
   const options = assessmentSources.map(m => '<option value="' + escapeHTML(m.id) + '">' + escapeHTML(m.title) + ' · ' + escapeHTML(m.year_level) + '</option>').join("");
+  const aiSelect=document.getElementById("aiAssessmentSource"); if(aiSelect){const previous=aiSelect.value;aiSelect.innerHTML='<option value="">Choose a lecture PDF</option>'+options;if(assessmentSources.some(m=>m.id===previous))aiSelect.value=previous;}
   ["assignmentSource","quizSource"].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
@@ -2279,6 +2280,21 @@ document.querySelectorAll("[data-assessment-tab]").forEach(button=>button.addEve
 }));
 document.querySelectorAll('.admin-nav a[data-view="assessments"]').forEach(link=>link.addEventListener("click",loadAssessmentData));
 addQuizQuestionCard();
+
+async function generateAssessmentDrafts(){
+ const sourceId=document.getElementById("aiAssessmentSource")?.value;
+ const button=document.getElementById("generateAssessmentDrafts"),status=document.getElementById("aiGenerationStatus");
+ if(!sourceId){status.textContent="Choose a lecture PDF first.";return;}
+ const source=assessmentSources.find(x=>x.id===sourceId);if(!source){status.textContent="Refresh the workspace and choose the lecture again.";return;}
+ if(!confirm("Generate an assignment, worked solutions and a topic quiz from "+source.title+"? These will remain private drafts."))return;
+ button.disabled=true;button.textContent="Analysing lecture…";status.textContent="Reading the PDF and preparing drafts. This may take a few minutes.";
+ try{const result=await supabaseClient.functions.invoke("generate-assessment-drafts",{body:{source_material_id:sourceId}});
+ if(result.error)throw result.error;const data=result.data;if(!data?.ok)throw new Error(data?.error||"Generation did not complete.");
+ status.textContent="Created "+data.assignment_question_count+" assignment questions and "+data.quiz_question_count+" MCQs. Review both queues below.";showMessage("AI assessment drafts created. Nothing has been published.");await loadAssessmentData();
+ }catch(error){let message=error.message||"Generation failed.";try{if(error.context){const body=await error.context.json();message=body.error||message;}}catch{}status.textContent=message;showMessage("Could not generate drafts: "+message,"error");}
+ finally{button.disabled=false;button.textContent="Generate drafts";}
+}
+document.getElementById("generateAssessmentDrafts")?.addEventListener("click",generateAssessmentDrafts);
 
 /* CLINICAL RESOURCE MANAGEMENT */
 const clinicalYears=["Year 4","Year 5","Year 6"],clinicalSites=["KTH","NTH","Solwezi","Chingola"];let clinicalResources=[];
