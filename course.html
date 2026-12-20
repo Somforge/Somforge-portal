@@ -1264,7 +1264,7 @@ function showMessage(container, message, isError = false) {
 async function downloadProtectedPdf(material, button, passwordPanel) {
     const originalLabel = button.textContent;
     button.disabled = true;
-    button.textContent = "Preparing protected PDF...";
+    button.textContent = "Preparing download...";
 
     try {
         const { data: sessionData, error: sessionError } =
@@ -1326,7 +1326,7 @@ async function downloadProtectedPdf(material, button, passwordPanel) {
         heading.textContent = "Your SomForge PDF password";
         const note = document.createElement("p");
         note.className = "pdf-password-note";
-        note.textContent = "Keep this password. It is linked to your account and will unlock your protected SomForge PDFs, including when opened later from your Files app.";
+        note.textContent = "Keep this password. It is linked to your account and will unlock your SomForge PDFs, including when opened later from your Files app.";
         const row = document.createElement("div");
         row.className = "pdf-password-row";
         const value = document.createElement("code");
@@ -1593,7 +1593,7 @@ async function renderMaterials(category, panel) {
                 const button = document.createElement("button");
                 button.type = "button";
                 button.className = "material-button";
-                button.textContent = "Download protected PDF";
+                button.textContent = "Download";
 
                 const passwordPanel = document.createElement("div");
                 passwordPanel.className = "pdf-password-panel";
