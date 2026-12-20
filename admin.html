@@ -796,6 +796,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                     <button type="button" data-go="students"><span>♙</span><span><strong>Review students</strong><small>Approve accounts and manage access</small></span><b>→</b></button>
                     <button type="button" data-go="subscriptions"><span>▤</span><span><strong>Manage subscriptions</strong><small>Review active, expired and suspended access</small></span><b>→</b></button>
                     <button type="button" data-go="content"><span>▣</span><span><strong>Publish learning materials</strong><small>Add resources to the student library</small></span><b>→</b></button>
+                    <button type="button" data-go="assessments"><span>✓</span><span><strong>Review assignments &amp; quizzes</strong><small>Approve assessment drafts before release</small></span><b>→</b></button>
                 </div>
             </section>
             <section class="panel overview-panel overview-note">
@@ -2134,7 +2135,7 @@ async function uploadAssessmentPdf(file, year, folder, statusEl) {
   getAssessmentFileDetails(file);
   const details = await getUploadFileDetails(file);
   if (details.contentType !== "application/pdf") throw new Error("The selected file does not appear to be a valid PDF.");
-  const path = year + "/assessments/" + folder + "/" + Date.now() + "-" + assessmentStorageName(file);
+  const path = (folder === "solutions" ? "assessment-solutions/" + year : year + "/assessments/assignments") + "/" + Date.now() + "-" + assessmentStorageName(file);
   await uploadFileWithProgress(file,path,statusEl,"application/pdf");
   return path;
 }
