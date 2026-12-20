@@ -167,16 +167,23 @@ Deno.serve(async (req: Request) => {
     }
 
     const path = storagePath(material.file_url);
-    if (!path.toLowerCase().endsWith(".pdf")) {
-      return jsonError("Only PDF documents can currently be downloaded with SomForge password protection.", 415);
-    }
 
+    // Do not rely on the storage object's filename or MIME metadata: some
+    // mobile uploads arrive without an extension and with octet-stream MIME.
+    // Fetch the object and validate its actual PDF header instead.
     const { data: sourceFile, error: fileError } = await userClient
       .storage.from("learning-materials")
       .download(path);
     if (fileError || !sourceFile) {
       console.error("Source material download failed:", fileError?.message || "No file returned");
       return jsonError("The original document could not be retrieved. Please contact the SOMFORGE administrator.", 404);
+    }
+
+    const sourceBytes = new Uint8Array(await sourceFile.arrayBuffer());
+    const headerWindow = new TextDecoder("latin1").decode(sourceBytes.subarray(0, 1024));
+    if (!headerWindow.includes("%PDF-")) {
+      console.error("Stored material is not a valid PDF:", path);
+      return jsonError("This file is not a valid PDF document, so password-protected PDF download cannot be prepared.", 415);
     }
 
     const { data: masterKey, error: keyError } = await supabaseContext.supabaseAdmin
@@ -188,7 +195,6 @@ Deno.serve(async (req: Request) => {
 
     const userPassword = await derivePassword(masterKey, "somforge-pdf-user:" + user.id);
     const ownerPassword = await derivePassword(masterKey, "somforge-pdf-owner:" + user.id);
-    const sourceBytes = new Uint8Array(await sourceFile.arrayBuffer());
     const encryptedBytes = await encryptPDF(sourceBytes, userPassword, {
       ownerPassword,
       algorithm: "AES-256",
