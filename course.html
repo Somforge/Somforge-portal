@@ -609,8 +609,13 @@ button {
 }
 
 .material-button:disabled {
-    opacity: .6;
-    cursor: wait;
+    opacity: .72;
+    cursor: not-allowed;
+}
+.material-button.material-locked:disabled {
+    background: #e9edf0;
+    color: #536575;
+    border: 1px solid #d6dde2;
 }
 
 .pdf-password-panel{
