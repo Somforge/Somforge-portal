@@ -1274,6 +1274,7 @@ async function downloadProtectedPdf(material, button, passwordPanel, progressPan
     const progressFill = progressPanel.querySelector(".pdf-download-fill");
     const progressPercent = progressPanel.querySelector(".pdf-download-percent");
     const progressNote = progressPanel.querySelector(".pdf-download-progress-note");
+    const progressTrack = progressPanel.querySelector(".pdf-download-track");
     progressFill.style.width = "0%";
     progressPercent.textContent = "0%";
     progressNote.textContent = "Connecting securely...";
@@ -1330,6 +1331,7 @@ async function downloadProtectedPdf(material, button, passwordPanel, progressPan
                     const percent = Math.min(100, Math.round((receivedBytes / totalBytes) * 100));
                     progressFill.style.width = percent + "%";
                     progressPercent.textContent = percent + "%";
+                    progressTrack.setAttribute("aria-valuenow", String(percent));
                     progressNote.textContent = "Downloaded " +
                         (receivedBytes / 1048576).toFixed(2) + " of " +
                         (totalBytes / 1048576).toFixed(2) + " MB";
@@ -1345,6 +1347,7 @@ async function downloadProtectedPdf(material, button, passwordPanel, progressPan
         }
         progressFill.style.width = "100%";
         progressPercent.textContent = "100%";
+        progressTrack.setAttribute("aria-valuenow", "100");
         progressNote.textContent = "Download ready.";
         const objectUrl = URL.createObjectURL(blob);
         const safeTitle = String(material.title || "SOMFORGE material")
