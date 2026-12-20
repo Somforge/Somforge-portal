@@ -1618,7 +1618,7 @@ function renderCategories() {
 
 
 /* STUDENT TOPIC QUIZZES — questions and answer keys are served by the protected Edge Function. */
-function renderTopicQuizzes(panel) {
+async function renderTopicQuizzes(panel) {
     panel.replaceChildren();
     const list = document.createElement("div");
     list.className = "material-list";
@@ -1642,12 +1642,55 @@ function renderTopicQuizzes(panel) {
         meta.className = "material-meta";
         meta.textContent = Math.round((quiz.time_limit_seconds || 900) / 60) + " minutes · " + (quiz.max_attempts || 1) + " permitted attempt(s)";
         info.append(title, description, meta);
+        const { data: previousAttempt, error: attemptLookupError } = await supabaseClient
+            .from("quiz_attempts")
+            .select("id,attempt_number,submitted_at,score_percent,correct_count,total_questions,duration_seconds")
+            .eq("quiz_id", quiz.id)
+            .order("attempt_number", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+        if (attemptLookupError) {
+            const unavailable = document.createElement("p");
+            unavailable.className = "material-meta";
+            unavailable.textContent = "Quiz attempt status is temporarily unavailable. Refresh the page to try again.";
+            card.append(info, unavailable);
+            list.appendChild(card);
+            return;
+        }
+
         const button = document.createElement("button");
         button.type = "button";
         button.className = "material-button";
-        button.textContent = "Start quiz";
-        button.addEventListener("click", () => beginTopicQuiz(quiz, card, button));
-        card.append(info, button);
+        if (previousAttempt?.submitted_at) {
+            const completed = document.createElement("div");
+            completed.className = "material-meta";
+            completed.textContent = "Completed · " + previousAttempt.correct_count + "/" + previousAttempt.total_questions +
+                " correct · " + Number(previousAttempt.score_percent).toFixed(0) + "%";
+            button.textContent = "View results";
+            button.addEventListener("click", async () => {
+                button.disabled = true;
+                button.textContent = "Loading results...";
+                const { data, error } = await supabaseClient.functions.invoke("topic-quiz", {
+                    body: { action: "result", quiz_id: quiz.id }
+                });
+                if (error || data?.error || !data?.result) {
+                    button.disabled = false;
+                    button.textContent = "View results";
+                    showMessage(card, data?.error || error?.message || "Unable to load your saved results. Please try again.", true);
+                    return;
+                }
+                const area = document.createElement("section");
+                area.className = "topic-quiz-player";
+                card.replaceChildren(area);
+                renderQuizResult(area, data.result);
+            });
+            card.append(info, completed, button);
+        } else {
+            button.textContent = "Start quiz";
+            button.addEventListener("click", () => beginTopicQuiz(quiz, card, button));
+            card.append(info, button);
+        }
         list.appendChild(card);
     });
 }
@@ -1815,7 +1858,7 @@ async function renderMaterials(category, panel) {
 
     const query = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
     if (category === "quiz") {
-        renderTopicQuizzes(panel);
+        await renderTopicQuizzes(panel);
         return;
     }
 
