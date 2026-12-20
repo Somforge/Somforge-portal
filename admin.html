@@ -864,7 +864,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                         <div><label for="materialYear">Academic year</label><select id="materialYear" required><option value="Year 2">Year 2</option><option value="Year 3">Year 3</option></select></div>
                         <div><label for="materialCourse">Course</label><select id="materialCourse" required><option value="">Choose a course</option></select></div>
                         <div><label for="materialTerm">Semester</label><select id="materialTerm" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div>
-                        <div><label for="materialCategory">Category</label><select id="materialCategory" required><option value="course_document">Course Documents</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="assignment">Assignments</option><option value="course_guidance">Course Guidance</option></select></div>
+                        <div><label for="materialCategory">Category</label><select id="materialCategory" required><option value="course_document">SomForge Notes</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="assignment">Assignments</option><option value="course_guidance">Course Guidance</option></select></div>
                     </div>
                     <label for="materialFile">File</label>
                     <input id="materialFile" type="file" accept=".pdf,.ppt,.pptx,.mp4,.webm,.mov,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,video/mp4,video/webm,video/quicktime" required>
@@ -1677,7 +1677,7 @@ async function suspendSubscription(subscriptionId) {
 /* CONTENT MANAGEMENT */
 const STORAGE_BUCKET = "learning-materials";
 const categoryLabels = {
-    course_document: "Course Documents",
+    course_document: "SomForge Notes",
     past_paper: "Past Papers",
     quiz: "Quizzes",
     assignment: "Assignments",
