@@ -687,6 +687,8 @@ input,select,textarea{font-size:15px;min-height:42px}
 .upload-progress-percent{font-variant-numeric:tabular-nums;color:#8b7046}
 .upload-progress-track{height:9px;overflow:hidden;border-radius:20px;background:#e8e3d9}
 .upload-progress-fill{height:100%;width:0;background:#9a8057;border-radius:20px;transition:width .12s linear}
+.upload-progress.complete .upload-progress-fill{background:#24764d}
+.upload-progress.complete .upload-progress-percent{color:#24764d}
 .upload-progress-detail{display:block;margin-top:7px;color:var(--admin-muted);font-size:11px;font-weight:400}
 </style>
 </head>
@@ -1740,10 +1742,11 @@ function createUploadProgress(statusElement) {
         panel.className = "upload-progress";
         panel.setAttribute("role", "status");
         panel.setAttribute("aria-live", "polite");
-        panel.innerHTML = '<div class="upload-progress-top"><span>Uploading file</span><span class="upload-progress-percent">0%</span></div><div class="upload-progress-track" role="progressbar" aria-label="File upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="upload-progress-fill"></div></div><span class="upload-progress-detail">0 MB of 0 MB uploaded</span>';
+        panel.innerHTML = '<div class="upload-progress-top"><span class="upload-progress-label">Uploading file</span><span class="upload-progress-percent">0%</span></div><div class="upload-progress-track" role="progressbar" aria-label="File upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="upload-progress-fill"></div></div><span class="upload-progress-detail">0 MB of 0 MB uploaded</span>';
         statusElement.insertAdjacentElement("afterend", panel);
     }
     const percent = panel.querySelector(".upload-progress-percent");
+    const label = panel.querySelector(".upload-progress-label");
     const track = panel.querySelector(".upload-progress-track");
     const fill = panel.querySelector(".upload-progress-fill");
     const detail = panel.querySelector(".upload-progress-detail");
@@ -1752,10 +1755,21 @@ function createUploadProgress(statusElement) {
         update(loaded, total) {
             const value = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
             panel.classList.add("active");
+            panel.classList.remove("complete");
+            label.textContent = "Uploading file";
             percent.textContent = value + "%";
             fill.style.width = value + "%";
             track.setAttribute("aria-valuenow", String(value));
             detail.textContent = mb(loaded) + " of " + mb(total) + " uploaded";
+        },
+        complete() {
+            panel.classList.add("active", "complete");
+            label.textContent = "Upload complete";
+            percent.textContent = "100%";
+            fill.style.width = "100%";
+            track.setAttribute("aria-valuenow", "100");
+            track.setAttribute("aria-valuetext", "Upload complete");
+            detail.textContent = "File uploaded successfully. Saving its details…";
         },
         hide() { panel.classList.remove("active"); }
     };
@@ -1783,6 +1797,7 @@ async function uploadFileWithProgress(file, path, statusElement, contentType) {
         xhr.addEventListener("load", () => {
             if (xhr.status >= 200 && xhr.status < 300) {
                 progress.update(file.size, file.size);
+                progress.complete();
                 resolve({ path });
                 return;
             }
