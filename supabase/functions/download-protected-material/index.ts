@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
     // privileged client. This supports both legacy service-role JWTs and the
     // newer sb_secret_* API keys without treating a secret key as a Bearer JWT.
     const { data: supabaseContext, error: contextError } = await createSupabaseContext(req, { auth: "user" });
-    if (contextError || !supabaseContext?.userClaims?.sub || !supabaseContext.supabaseAdmin) {
+    if (contextError || !supabaseContext?.userClaims?.id || !supabaseContext.supabaseAdmin) {
       console.error("Supabase request context could not be created:", contextError?.message || "Missing authenticated context");
       return jsonError("Your session is invalid. Please sign in again.", 401);
     }
