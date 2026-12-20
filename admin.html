@@ -2120,38 +2120,53 @@ async function extractLectureText(sourceId) {
   const button=document.querySelector('.extract-lecture-text[data-source-id="'+sourceId+'"]');
   if(!source||!source.file_url){if(status)status.textContent="Lecture file path is unavailable.";return;}
   if(!window.pdfjsLib){if(status)status.textContent="PDF extraction library did not load. Refresh and try again.";return;}
+  const existing=assessmentExtractions.find(item=>item.source_material_id===sourceId);
+  if(existing?.extraction_status==="complete" && !confirm("Text has already been extracted for this lecture. Re-extract it anyway?"))return;
   if(!confirm("Extract searchable text from "+source.title+" and save it privately for assessment preparation?"))return;
   if(button){button.disabled=true;button.textContent="Extracting…";}
+  let pdf=null;
   try{
     if(status)status.textContent="Preparing secure PDF access…";
     pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js";
     const {data:signed,error:signedError}=await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrl(source.file_url,900);
     if(signedError||!signed?.signedUrl)throw new Error(signedError?.message||"Could not access the private lecture PDF.");
-    const pdf=await pdfjsLib.getDocument({url:signed.signedUrl}).promise;
-    const pageLimit=Math.min(pdf.numPages,160),chunks=[];
-    let characters=0,partial=pdf.numPages>pageLimit;
-    for(let pageNo=1;pageNo<=pageLimit;pageNo++){
-      if(status)status.textContent="Extracting page "+pageNo+" of "+pageLimit+"…";
-      const page=await pdf.getPage(pageNo),content=await page.getTextContent();
-      const block="\n\n[Page "+pageNo+"]\n"+content.items.map(item=>item.str||"").join(" ");
-      if(characters+block.length>180000){partial=true;break;}
-      chunks.push(block);characters+=block.length;
+    pdf=await pdfjsLib.getDocument({url:signed.signedUrl,rangeChunkSize:65536}).promise;
+    const pageLimit=Math.min(pdf.numPages,160),chunks=new Array(pageLimit);
+    let characters=0,partial=pdf.numPages>pageLimit,stop=false;
+    const batchSize=4;
+    for(let first=1;first<=pageLimit&&!stop;first+=batchSize){
+      const last=Math.min(first+batchSize-1,pageLimit);
+      if(status)status.textContent="Extracting pages "+first+"–"+last+" of "+pageLimit+"…";
+      const batch=await Promise.all(Array.from({length:last-first+1},async(_,offset)=>{
+        const pageNo=first+offset;
+        const page=await pdf.getPage(pageNo);
+        try{
+          const content=await page.getTextContent();
+          return "\n\n[Page "+pageNo+"]\n"+content.items.map(item=>item.str||"").join(" ");
+        }finally{page.cleanup();}
+      }));
+      for(let i=0;i<batch.length;i++){
+        if(characters+batch[i].length>180000){partial=true;stop=true;break;}
+        chunks[first-1+i]=batch[i];characters+=batch[i].length;
+      }
     }
-    const extractedText=chunks.join("");
+    const extractedText=chunks.filter(Boolean).join("");
+    const extractedPages=chunks.filter(Boolean).length;
     if(extractedText.trim().length<200)throw new Error("Very little selectable text was found. This may be a scanned PDF; OCR will be needed.");
     const {data:{user}}=await supabaseClient.auth.getUser();
     const {error:saveError}=await supabaseClient.from("lecture_text_extractions").upsert({
-      source_material_id:sourceId,extracted_text:extractedText,page_count:chunks.length,
+      source_material_id:sourceId,extracted_text:extractedText,page_count:extractedPages,
       character_count:extractedText.length,extraction_status:partial?"partial":"complete",
       created_by:user?.id||null,updated_at:new Date().toISOString()
     },{onConflict:"source_material_id"});
     if(saveError)throw saveError;
-    if(status)status.textContent="Text saved privately ("+chunks.length+" pages, "+extractedText.length.toLocaleString()+" characters)."+(partial?" Extraction was capped; some pages may be missing.":" Ready for assessment drafting.");
+    if(status)status.textContent="Text saved privately ("+extractedPages+" pages, "+extractedText.length.toLocaleString()+" characters)."+(partial?" Extraction was capped; some pages may be missing.":" Ready for assessment drafting.");
     await loadAssessmentData();
   }catch(error){
     if(status)status.textContent="Extraction failed: "+(error.message||"Unknown error");
     showMessage("Could not extract lecture text: "+(error.message||"Unknown error"),"error");
   }finally{
+    if(pdf){try{await pdf.destroy();}catch(_){}}
     if(button){button.disabled=false;button.textContent="Re-extract text";}
   }
 }
