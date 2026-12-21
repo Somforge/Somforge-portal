@@ -917,9 +917,17 @@ body{background:var(--background)}
 }
 .course-nav-toggle:hover,.course-nav-toggle[aria-expanded="true"]{background:rgba(197,161,102,.13);color:#fff}
 .course-nav-toggle .nav-icon{flex:0 0 20px}
-.course-nav-list{display:none;list-style:none;margin:2px 0 8px 33px;padding:0 0 0 12px;border-left:1px solid rgba(197,161,102,.35)}
-.course-nav-item.expanded .course-nav-list{display:block}
+.course-nav-list{display:none;list-style:none;margin:3px 0 8px 14px;padding:0 0 0 10px;border-left:1px solid rgba(197,161,102,.28)}
+.course-nav-item.expanded > .course-nav-list,.course-nav-semester.expanded > .course-nav-list,.course-nav-module.expanded > .course-nav-list{display:block}
 .course-nav-list li{margin:2px 0}
+.course-nav-group-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border:0;border-radius:4px;background:transparent;color:#d6c4a5;text-align:left;font:600 13px "DM Sans",sans-serif;cursor:pointer}
+.course-nav-group-toggle:hover,.course-nav-semester.expanded>.course-nav-group-toggle,.course-nav-module.expanded>.course-nav-group-toggle{background:rgba(197,161,102,.10);color:#fff}
+.course-nav-group-toggle .course-nav-chevron{flex:0 0 auto;font-size:11px;transition:transform .18s}
+.course-nav-semester.expanded>.course-nav-group-toggle .course-nav-chevron,.course-nav-module.expanded>.course-nav-group-toggle .course-nav-chevron{transform:rotate(90deg)}
+.course-nav-semester>.course-nav-group-toggle{color:#fff;font-size:13px}
+.course-nav-module>.course-nav-group-toggle{color:#c5a166;font-size:12px}
+.course-nav-list .course-nav-course-link{padding:7px 9px;font-size:12px}
+.course-nav-group-toggle:focus-visible{outline:2px solid #c5a166;outline-offset:2px}
 .course-nav-list a,.course-nav-loading{
  display:block;padding:8px 9px;border-radius:4px;color:#b8c5d0;font-size:13px;line-height:1.4;
 }
@@ -2416,39 +2424,90 @@ loadPage();
 <script>
 /* Load the student's assigned courses directly into the sidebar navigation. */
 async function loadCourseNavigation(){
- const list=document.getElementById("courseNavList");
- const item=document.querySelector(".course-nav-item");
- const toggle=document.querySelector(".course-nav-toggle");
- if(!list||!item||!toggle||typeof supabaseClient==="undefined")return;
- const currentCourseId=new URLSearchParams(location.search).get("id");
- try{
-  const {data:{session},error:userError}=await supabaseClient.auth.getSession();const user=session?.user;
-  if(userError||!user){list.innerHTML='<li><span class="course-nav-loading">Sign in to view courses</span></li>';return;}
-  const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("year_level,account_status").eq("id",user.id).single();
-  if(profileError||!profile||profile.account_status!=="approved"||!profile.year_level){
-   list.innerHTML='<li><span class="course-nav-loading">Courses unavailable</span></li>';return;
+  const list=document.getElementById("courseNavList");
+  const item=document.querySelector(".course-nav-item");
+  const toggle=document.querySelector(".course-nav-toggle");
+  if(!list||!item||!toggle||typeof supabaseClient==="undefined")return;
+  const currentCourseId=new URLSearchParams(location.search).get("id");
+  try{
+   const {data:{session},error:userError}=await supabaseClient.auth.getSession();const user=session?.user;
+   if(userError||!user){list.innerHTML='<li><span class="course-nav-loading">Sign in to view courses</span></li>';return;}
+   const {data:profile,error:profileError}=await supabaseClient.from("profiles").select("year_level,account_status").eq("id",user.id).single();
+   if(profileError||!profile||profile.account_status!=="approved||!profile.year_level){
+    list.innerHTML='<li><span class="course-nav-loading">Courses unavailable</span></li>';return;
+   }
+   if(["Year 4","Year 5","Year 6"].includes(profile.year_level)){
+    list.innerHTML='<li><a href="clinical.html">Open Clinical Library</a></li>';item.hidden=true;return;
+   }
+   const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level,semester,course_code").eq("year_level",profile.year_level).not("semester","is",null).order("semester").order("title");
+   if(courseError)throw courseError;
+   list.replaceChildren();
+   if(!courses||!courses.length){
+    const li=document.createElement("li");const span=document.createElement("span");
+    span.className="course-nav-loading";span.textContent="No courses assigned yet";li.appendChild(span);list.appendChild(li);return;
+   }
+   const bySemester=new Map();
+   courses.forEach(course=>{
+    const sem=Number(course.semester);
+    if(!bySemester.has(sem))bySemester.set(sem,[]);
+    bySemester.get(sem).push(course);
+   });
+   for(const sem of [1,2]){
+    const semesterCourses=bySemester.get(sem)||[];
+    if(!semesterCourses.length)continue;
+    const semLi=document.createElement("li");semLi.className="course-nav-semester";
+    const semButton=document.createElement("button");semButton.type="button";semButton.className="course-nav-group-toggle";
+    semButton.setAttribute("aria-expanded","false");
+    const semLabel=document.createElement("span");semLabel.textContent="Semester "+sem;
+    const semChevron=document.createElement("span");semChevron.className="course-nav-chevron";semChevron.textContent="›";
+    semButton.append(semLabel,semChevron);
+    const semList=document.createElement("ul");semList.className="course-nav-list";
+    const modules=new Map();
+    semesterCourses.forEach(course=>{
+     const key=course.course_code||("course-"+course.id);
+     if(!modules.has(key))modules.set(key,[]);
+     modules.get(key).push(course);
+    });
+    modules.forEach((moduleCourses,code)=>{
+     if(moduleCourses.length>1){
+      const moduleLi=document.createElement("li");moduleLi.className="course-nav-module";
+      const moduleButton=document.createElement("button");moduleButton.type="button";moduleButton.className="course-nav-group-toggle";
+      moduleButton.setAttribute("aria-expanded","false");
+      const moduleLabel=document.createElement("span");moduleLabel.textContent=moduleCourses.map(x=>x.title).join(" & ")+" ("+code+")";
+      const moduleChevron=document.createElement("span");moduleChevron.className="course-nav-chevron";moduleChevron.textContent="›";
+      moduleButton.append(moduleLabel,moduleChevron);
+      const childList=document.createElement("ul");childList.className="course-nav-list";
+      moduleCourses.forEach(course=>appendCourseLink(childList,course,currentCourseId));
+      moduleLi.append(moduleButton,childList);semList.appendChild(moduleLi);
+      if(moduleCourses.some(x=>String(x.id)===currentCourseId)){moduleLi.classList.add("expanded");moduleButton.setAttribute("aria-expanded","true");semLi.classList.add("expanded");semButton.setAttribute("aria-expanded","true");}
+     }else{
+      appendCourseLink(semList,moduleCourses[0],currentCourseId);
+      if(String(moduleCourses[0].id)===currentCourseId){semLi.classList.add("expanded");semButton.setAttribute("aria-expanded","true");}
+     }
+    });
+    semLi.append(semButton,semList);list.appendChild(semLi);
+   }
+   if(currentCourseId){item.classList.add("expanded");toggle.setAttribute("aria-expanded","true");}
+  }catch(error){
+   console.error("Course navigation error:",error);
+   list.innerHTML='<li><span class="course-nav-loading">Unable to load courses</span></li>';
   }
-  // Always show assigned courses to approved students, regardless of subscription status.
-  const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level,semester,course_code").eq("year_level",profile.year_level).not("semester","is",null).order("semester").order("title");
-  if(courseError)throw courseError;
-  list.replaceChildren();
-  if(!courses||!courses.length){
-   const li=document.createElement("li");const span=document.createElement("span");
-   span.className="course-nav-loading";span.textContent="No courses assigned";li.appendChild(span);list.appendChild(li);return;
-  }
-  courses.forEach(course=>{
-   const li=document.createElement("li");const a=document.createElement("a");
-   a.href="course.html?id="+encodeURIComponent(course.id);a.textContent=course.title+" · "+(course.course_code||"Code pending")+" · Semester "+course.semester;
-   if(currentCourseId===String(course.id)){a.classList.add("active");a.setAttribute("aria-current","page");}
-   li.appendChild(a);list.appendChild(li);
-  });
-  if(currentCourseId){item.classList.add("expanded");toggle.setAttribute("aria-expanded","true");}
- }catch(error){
-  console.error("Course navigation error:",error);
-  list.innerHTML='<li><span class="course-nav-loading">Unable to load courses</span></li>';
  }
-}
-document.querySelector(".course-nav-toggle")?.addEventListener("click",function(){
+ function appendCourseLink(parent,course,currentCourseId){
+  const li=document.createElement("li");const a=document.createElement("a");
+  a.href="course.html?id="+encodeURIComponent(course.id);a.className="course-nav-course-link";
+  a.textContent=course.title;
+  if(String(course.id)===currentCourseId){a.classList.add("active");a.setAttribute("aria-current","page");}
+  li.appendChild(a);parent.appendChild(li);
+ }
+document.getElementById("courseNavList")?.addEventListener("click",function(event){
+  const button=event.target.closest(".course-nav-group-toggle");
+  if(!button)return;
+  const group=button.parentElement;
+  const expanded=group.classList.toggle("expanded");
+  button.setAttribute("aria-expanded",String(expanded));
+ });
+ document.querySelector(".course-nav-toggle")?.addEventListener("click",function(){
  const item=this.closest(".course-nav-item");
  const expanded=item.classList.toggle("expanded");
  this.setAttribute("aria-expanded",String(expanded));
