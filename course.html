@@ -1667,13 +1667,11 @@ async function renderTopicQuizzes(panel) {
         meta.textContent = Math.round((quiz.time_limit_seconds || 900) / 60) + " minutes · " + (quiz.max_attempts || 1) + " permitted attempt(s)";
         if (quiz.quiz_type === "examination") meta.textContent = [quiz.exam_year, quiz.exam_programme, quiz.exam_paper_name, meta.textContent].filter(Boolean).join(" · ");
         info.append(title, description, meta);
-        const { data: previousAttempt, error: attemptLookupError } = await supabaseClient
+        const { data: attempts, error: attemptLookupError } = await supabaseClient
             .from("quiz_attempts")
-            .select("id,attempt_number,submitted_at,score_percent,correct_count,total_questions,duration_seconds")
+            .select("id,attempt_number,started_at,submitted_at,voided_at,score_percent,correct_count,total_questions,duration_seconds")
             .eq("quiz_id", quiz.id)
-            .order("attempt_number", { ascending: false })
-            .limit(1)
-            .maybeSingle();
+            .order("attempt_number", { ascending: false });
 
         if (attemptLookupError) {
             const unavailable = document.createElement("p");
@@ -1684,24 +1682,32 @@ async function renderTopicQuizzes(panel) {
             return;
         }
 
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "material-button";
-        if (previousAttempt?.submitted_at) {
+        const completedAttempts = (attempts || []).filter(a => a.submitted_at);
+        const latestCompleted = completedAttempts[0] || null;
+        const activeAttempt = (attempts || []).find(a => !a.submitted_at && !a.voided_at);
+        const cardActions = document.createElement("div");
+        cardActions.style.display = "flex";
+        cardActions.style.gap = "10px";
+        cardActions.style.flexWrap = "wrap";
+        if (latestCompleted) {
             const completed = document.createElement("div");
             completed.className = "material-meta";
-            completed.textContent = "Completed · " + previousAttempt.correct_count + "/" + previousAttempt.total_questions +
-                " correct · " + Number(previousAttempt.score_percent).toFixed(0) + "%";
-            button.textContent = "View results";
-            button.addEventListener("click", async () => {
-                button.disabled = true;
-                button.textContent = "Loading results...";
+            completed.textContent = completedAttempts.length + " of " + (quiz.max_attempts || 1) +
+                " completed attempt(s) · Latest: " + latestCompleted.correct_count + "/" + latestCompleted.total_questions +
+                " correct · " + Number(latestCompleted.score_percent).toFixed(0) + "%";
+            const resultsButton = document.createElement("button");
+            resultsButton.type = "button";
+            resultsButton.className = "material-button";
+            resultsButton.textContent = "View latest results";
+            resultsButton.addEventListener("click", async () => {
+                resultsButton.disabled = true;
+                resultsButton.textContent = "Loading results...";
                 const { data, error } = await supabaseClient.functions.invoke("topic-quiz", {
                     body: { action: "result", quiz_id: quiz.id }
                 });
                 if (error || data?.error || !data?.result) {
-                    button.disabled = false;
-                    button.textContent = "View results";
+                    resultsButton.disabled = false;
+                    resultsButton.textContent = "View latest results";
                     showMessage(card, data?.error || error?.message || "Unable to load your saved results. Please try again.", true);
                     return;
                 }
@@ -1710,12 +1716,21 @@ async function renderTopicQuizzes(panel) {
                 card.replaceChildren(area);
                 renderQuizResult(area, data.result);
             });
-            card.append(info, completed, button);
+            card.append(info, completed);
+            cardActions.appendChild(resultsButton);
         } else {
-            button.textContent = "Start quiz";
-            button.addEventListener("click", () => beginTopicQuiz(quiz, card, button));
-            card.append(info, button);
+            card.appendChild(info);
         }
+        if (completedAttempts.length < (quiz.max_attempts || 1)) {
+            const startButton = document.createElement("button");
+            startButton.type = "button";
+            startButton.className = "material-button";
+            startButton.textContent = activeAttempt ? "Continue quiz" :
+                (completedAttempts.length ? "Start attempt " + (completedAttempts.length + 1) : "Start quiz");
+            startButton.addEventListener("click", () => beginTopicQuiz(quiz, card, startButton));
+            cardActions.appendChild(startButton);
+        }
+        if (cardActions.childElementCount) card.appendChild(cardActions);
         list.appendChild(card);
         }
     }
@@ -1744,7 +1759,9 @@ async function beginTopicQuiz(quiz, card, startButton) {
     area.append(heading, status);
     const form = document.createElement("form");
     form.className = "quiz-question-list";
-    const selected = new Map();
+    const selected = new Map((data.saved_responses || [])
+        .filter(r => r.selected_option)
+        .map(r => [r.question_id, r.selected_option]));
     data.questions.forEach((question, index) => {
         const field = document.createElement("fieldset");
         field.className = "quiz-question";
@@ -1758,7 +1775,17 @@ async function beginTopicQuiz(quiz, card, startButton) {
             radio.type = "radio";
             radio.name = "question-" + question.id;
             radio.value = option.key;
-            radio.addEventListener("change", () => selected.set(question.id, option.key));
+            if (selected.get(question.id) === option.key) radio.checked = true;
+            radio.addEventListener("change", async () => {
+                selected.set(question.id, option.key);
+                const { error: saveError, data: saveData } = await supabaseClient.functions.invoke("topic-quiz", {
+                    body: { action: "save", quiz_id: quiz.id, attempt_id: data.attempt.id,
+                        responses: [{ question_id: question.id, selected_option: option.key }] }
+                });
+                if (saveError || saveData?.error) {
+                    showMessage(area, saveData?.error || saveError?.message || "Answer could not be saved yet. Keep this page open and submit before time expires.", true);
+                }
+            });
             const text = document.createElement("span");
             text.textContent = option.label + ". " + option.text;
             label.append(radio, text);
@@ -1788,17 +1815,17 @@ async function beginTopicQuiz(quiz, card, startButton) {
         if (remaining <= 0 && !finished) {
             finished = true;
             clearInterval(timer);
-            submitQuiz();
+            submitQuiz(true);
         }
     }, 1000);
 
-    async function submitQuiz() {
+    async function submitQuiz(autoSubmit = false) {
         if (submit.disabled) return;
         submit.disabled = true;
         submit.textContent = "Marking...";
         const { data: resultData, error: submitError } = await supabaseClient.functions.invoke("topic-quiz", {
             body: {
-                action: "submit", quiz_id: quiz.id, attempt_id: data.attempt.id,
+                action: "submit", quiz_id: quiz.id, attempt_id: data.attempt.id, auto_submit: autoSubmit,
                 responses: Array.from(selected.entries()).map(([question_id, selected_option]) => ({ question_id, selected_option }))
             }
         });
@@ -1809,6 +1836,19 @@ async function beginTopicQuiz(quiz, card, startButton) {
             submit.disabled = false;
             submit.textContent = "Try submission again";
             showMessage(area, resultData?.error || submitError?.message || "Your answers could not be submitted. Please try again.", true);
+            return;
+        }
+        if (resultData.voided) {
+            area.replaceChildren();
+            const notice = document.createElement("p");
+            notice.textContent = resultData.message || "This unfinished attempt was not counted.";
+            area.appendChild(notice);
+            const refresh = document.createElement("button");
+            refresh.type = "button";
+            refresh.className = "material-button";
+            refresh.textContent = "Return to course";
+            refresh.addEventListener("click", () => window.location.reload());
+            area.appendChild(refresh);
             return;
         }
         renderQuizResult(area, resultData.result);
