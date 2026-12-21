@@ -1767,7 +1767,7 @@ async function loadContentData() {
     if (!list) return;
     list.innerHTML = '<p class="empty">Loading resources…</p>';
     const [{ data: courseRows, error: courseError }, { data: materialRows, error: materialError }] = await Promise.all([
-        supabaseClient.from("courses").select("id,title,year_level,subject_id").order("year_level").order("title"),
+        supabaseClient.from("courses").select("id,title,year_level,subject_id,semester,course_code").order("year_level").order("title"),
         supabaseClient.from("learning_materials").select("id,title,description,year_level,course_id,term,content_category,material_type,file_url,created_at").order("created_at", { ascending: false })
     ]);
     if (courseError || materialError) {
@@ -1785,9 +1785,9 @@ function populateCourseOptions() {
     const year = document.getElementById("materialYear").value;
     const select = document.getElementById("materialCourse");
     const previous = select.value;
-    const available = courses.filter(course => course.year_level === year);
+    const available = courses.filter(course => course.year_level === year && [1, 2].includes(Number(course.semester)));
     select.innerHTML = '<option value="">Choose a course</option>' + available.map(course =>
-        '<option value="' + escapeHTML(course.id) + '">' + escapeHTML(course.title) + '</option>'
+        '<option value="' + escapeHTML(course.id) + '" data-semester="' + escapeHTML(course.semester) + '">' + escapeHTML(course.title + " · " + (course.course_code || "Code pending") + " · Semester " + course.semester) + '</option>'
     ).join("");
     if (available.some(course => course.id === previous)) select.value = previous;
 }
@@ -1989,8 +1989,8 @@ async function publishLearningMaterial(event) {
         status.textContent = "This file type is not supported. Choose a PDF, PowerPoint or video file.";
         return;
     }
-    if (![1, 2].includes(term)) {
-        status.textContent = "Choose a valid semester.";
+    if (![1, 2].includes(term) || Number(course.semester) !== term) {
+        status.textContent = "The selected course belongs to a different semester. Choose its official semester before publishing.";
         return;
     }
     if (!categoryLabels[category]) {
@@ -2412,6 +2412,12 @@ document.getElementById("searchInput")
 
 document.getElementById("materialForm").addEventListener("submit", publishLearningMaterial);
 document.getElementById("materialYear").addEventListener("change", populateCourseOptions);
+document.getElementById("materialCourse").addEventListener("change", function () {
+    const selected = courses.find(course => course.id === this.value);
+    if (selected && [1, 2].includes(Number(selected.semester))) {
+        document.getElementById("materialTerm").value = String(selected.semester);
+    }
+});
 document.getElementById("materialSearch").addEventListener("input", renderLearningMaterials);
 document.getElementById("refreshContentBtn").addEventListener("click", loadContentData);
 
