@@ -946,7 +946,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                 <label for="quizInstructions">Instructions <span>(optional)</span></label><textarea id="quizInstructions" rows="2" placeholder="Choose the single best answer for each question."></textarea>
                 <div class="form-grid">
                   <div><label for="quizTimeLimit">Time limit <span>(minutes)</span></label><input id="quizTimeLimit" type="number" min="1" max="120" value="20"></div>
-                  <div><label for="quizAttempts">Maximum attempts</label><input id="quizAttempts" type="number" min="1" max="20" value="1"></div>
+                  <div><label for="quizAttempts">Maximum attempts</label><input id="quizAttempts" type="number" min="1" max="20" value="3"></div>
                 </div>
                 <div class="question-builder-heading"><h4>Questions</h4><button class="btn btn-refresh" type="button" id="addQuizQuestion">+ Add question</button></div>
                 <div id="quizQuestionBuilder" class="question-builder"></div>
@@ -2298,7 +2298,7 @@ async function saveQuizDraft(event) {
       if(keyError)throw keyError;
     }
     form.reset();document.getElementById("examMetadataFields")?.setAttribute("hidden","");document.getElementById("quizQuestionBuilder").innerHTML="";assessmentQuestionCount=0;addQuizQuestionCard();
-    document.getElementById("quizTimeLimit").value="20";document.getElementById("quizAttempts").value="1";
+    document.getElementById("quizTimeLimit").value="20";document.getElementById("quizAttempts").value="3";
     status.textContent="Quiz and protected answer key saved as a private draft.";
     showMessage("Quiz draft created. Review the questions before publishing.");await loadAssessmentData();
   }catch(error){
