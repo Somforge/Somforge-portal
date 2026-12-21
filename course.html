@@ -2339,7 +2339,9 @@ async function loadPage() {
 
         document.getElementById("bannerDescription").textContent =
             (course.description || "Copperbelt University · School of Medicine") +
-            " · Semester " + currentTerm;
+            (course.year_level === "Year 2" && currentTerm === 2
+                ? " · Complete the corresponding Semester 1 course before progressing."
+                : "");
 
         document.getElementById("courseCode").textContent = code.toUpperCase();
 
