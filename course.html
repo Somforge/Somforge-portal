@@ -2427,7 +2427,7 @@ async function loadCourseNavigation(){
    list.innerHTML='<li><span class="course-nav-loading">Courses unavailable</span></li>';return;
   }
   // Always show assigned courses to approved students, regardless of subscription status.
-  const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level").eq("year_level",profile.year_level).order("title");
+  const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level,semester,course_code").eq("year_level",profile.year_level).not("semester","is",null).order("semester").order("title");
   if(courseError)throw courseError;
   list.replaceChildren();
   if(!courses||!courses.length){
@@ -2436,7 +2436,7 @@ async function loadCourseNavigation(){
   }
   courses.forEach(course=>{
    const li=document.createElement("li");const a=document.createElement("a");
-   a.href="course.html?id="+encodeURIComponent(course.id);a.textContent=course.title;
+   a.href="course.html?id="+encodeURIComponent(course.id);a.textContent=course.title+" · "+(course.course_code||"Code pending")+" · Semester "+course.semester;
    if(currentCourseId===String(course.id)){a.classList.add("active");a.setAttribute("aria-current","page");}
    li.appendChild(a);list.appendChild(li);
   });
