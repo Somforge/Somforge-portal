@@ -1776,7 +1776,7 @@ async function loadContentData() {
     list.innerHTML = '<p class="empty">Loading resources…</p>';
     const [{ data: courseRows, error: courseError }, { data: materialRows, error: materialError }] = await Promise.all([
         supabaseClient.from("courses").select("id,title,year_level,subject_id,semester,course_code").order("year_level").order("title"),
-        supabaseClient.from("learning_materials").select("id,title,description,year_level,course_id,term,content_category,material_type,file_url,created_at").order("created_at", { ascending: false })
+        supabaseClient.from("learning_materials").select("id,title,description,year_level,course_id,term,content_category,material_type,file_url,created_at,content_sha256").order("created_at", { ascending: false })
     ]);
     if (courseError || materialError) {
         list.innerHTML = '<p class="empty">The content library could not be loaded.</p>';
@@ -1993,6 +1993,26 @@ async function getMaterialType(file) {
     return null;
 }
 
+async function fingerprintExistingMaterials(status) {
+    const pending = learningMaterials.filter(row => !row.content_sha256 && row.file_url && !/^https?:\\/\\//i.test(row.file_url));
+    for (let i = 0; i < pending.length; i++) {
+        const row = pending[i];
+        try {
+            if (status) status.textContent = "Checking existing library files for duplicate content (" + (i + 1) + " of " + pending.length + ")…";
+            const signed = await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrl(row.file_url, 600);
+            if (signed.error) continue;
+            const response = await fetch(signed.data.signedUrl);
+            if (!response.ok) continue;
+            const bytes = await response.arrayBuffer();
+            const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+            const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+            const saved = await supabaseClient.from("learning_materials").update({content_sha256:hash}).eq("id",row.id).is("content_sha256",null);
+            if (!saved.error) row.content_sha256 = hash;
+        } catch (error) {
+            console.warn("Could not fingerprint existing material:", row.title, error);
+        }
+    }
+}
 async function publishLearningMaterial(event) {
     event.preventDefault();
     const titleOverride = document.getElementById("materialTitle").value.trim();
@@ -2050,6 +2070,8 @@ async function publishLearningMaterial(event) {
         prepared.push({ file, materialType, details, resourceTitle, contentHash });
     }
 
+    // Fingerprint older library entries once so new uploads can be checked against the existing archive.
+    await fingerprintExistingMaterials(status);
     // SHA-256 compares file contents, so renamed copies are also detected.
     const batchHashes = new Set();
     for (const item of prepared) {
