@@ -1994,7 +1994,7 @@ async function getMaterialType(file) {
 }
 
 async function fingerprintExistingMaterials(status) {
-    const pending = learningMaterials.filter(row => !row.content_sha256 && row.file_url && !/^https?:\\/\\//i.test(row.file_url));
+    const pending = learningMaterials.filter(row => !row.content_sha256 && row.file_url && !/^https?:\/\//i.test(row.file_url));
     for (let i = 0; i < pending.length; i++) {
         const row = pending[i];
         try {
