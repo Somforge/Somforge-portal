@@ -926,7 +926,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                 </form>
                 <div class="library-panel">
                     <div class="library-heading"><div><h3>Published resources</h3><p id="materialCount">Loading library…</p></div><input id="materialSearch" class="search" type="search" placeholder="Search resources…"></div>
-                    <div id="materialsList" class="materials-list"><p class="empty">Loading resources…</p></div><div class="move-material-panel"><h4>Move an existing resource</h4><p class="form-hint">Transfer a published resource to another year, semester, course or category without uploading it again.</p><label for="moveMaterialSelect">Resource</label><select id="moveMaterialSelect"><option value="">Choose a resource</option></select><div class="form-grid"><div><label for="moveMaterialYear">Academic year</label><select id="moveMaterialYear"><option>Year 2</option><option>Year 3</option></select></div><div><label for="moveMaterialTerm">Semester</label><select id="moveMaterialTerm"><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div><div><label for="moveMaterialCourse">Course</label><select id="moveMaterialCourse"><option value="">Choose a course</option></select></div><div><label for="moveMaterialCategory">Category</label><select id="moveMaterialCategory"><option value="course_document">SomForge Notes</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="course_guidance">Course Guidance</option></select></div></div><button class="publish-btn" id="moveMaterialBtn" type="button">Move resource</button><p id="moveMaterialStatus" class="upload-status"></p></div>
+                    <div id="materialsList" class="materials-list"><p class="empty">Loading resources…</p></div><div class="move-material-panel"><h4>Move an existing resource</h4><p class="form-hint">Transfer a published resource to another year, semester, course or category without uploading it again.</p><label for="moveMaterialSearch">Search for a resource</label><input id="moveMaterialSearch" type="search" placeholder="Search by document title, course or year"><label for="moveMaterialSelect">Matching resources</label><select id="moveMaterialSelect"><option value="">Choose a resource</option></select><div class="form-grid"><div><label for="moveMaterialYear">Academic year</label><select id="moveMaterialYear"><option>Year 2</option><option>Year 3</option></select></div><div><label for="moveMaterialTerm">Semester</label><select id="moveMaterialTerm"><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div><div><label for="moveMaterialCourse">Course</label><select id="moveMaterialCourse"><option value="">Choose a course</option></select></div><div><label for="moveMaterialCategory">Category</label><select id="moveMaterialCategory"><option value="course_document">SomForge Notes</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="course_guidance">Course Guidance</option></select></div></div><button class="publish-btn" id="moveMaterialBtn" type="button">Move resource</button><p id="moveMaterialStatus" class="upload-status"></p></div>
                 </div>
             </div>
         </section>
@@ -1809,8 +1809,17 @@ function populateCourseOptions() {
 
 function populateMoveMaterialOptions() {
  const el=document.getElementById("moveMaterialSelect"); if(!el)return;
- const old=el.value; el.innerHTML='<option value="">Choose a resource</option>'+learningMaterials.map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.title+' · '+x.year_level)+'</option>').join("");
- if(learningMaterials.some(x=>x.id===old))el.value=old;
+ const old=el.value, query=(document.getElementById("moveMaterialSearch")?.value||"").trim().toLowerCase();
+ const matches=learningMaterials.filter(x=>{
+  const course=courses.find(c=>c.id===x.course_id);
+  const haystack=[x.title,x.description,x.year_level,x.content_category,course?.course_code,course?.title].filter(Boolean).join(" ").toLowerCase();
+  return !query||haystack.includes(query);
+ });
+ el.innerHTML='<option value="">Choose a resource ('+matches.length+' found)</option>'+matches.map(x=>{
+  const course=courses.find(c=>c.id===x.course_id);
+  return '<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.title+' · '+(course?.course_code||x.year_level)+' · '+x.year_level+' · Semester '+(x.term||"—"))+'</option>';
+ }).join("");
+ if(matches.some(x=>x.id===old))el.value=old;
 }
 function populateMoveCourseOptions() {
  const y=document.getElementById("moveMaterialYear").value,t=Number(document.getElementById("moveMaterialTerm").value),el=document.getElementById("moveMaterialCourse");
@@ -2528,6 +2537,7 @@ document.getElementById("materialCourse").addEventListener("change", function ()
     }
 });
 document.getElementById("materialSearch").addEventListener("input", renderLearningMaterials);
+document.getElementById("moveMaterialSearch")?.addEventListener("input",populateMoveMaterialOptions);
 document.getElementById("moveMaterialYear")?.addEventListener("change",populateMoveCourseOptions);
 document.getElementById("moveMaterialTerm")?.addEventListener("change",populateMoveCourseOptions);
 document.getElementById("moveMaterialBtn")?.addEventListener("click",moveLearningMaterial);
