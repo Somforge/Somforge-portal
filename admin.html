@@ -1763,7 +1763,14 @@ const categoryLabels = {
     course_guidance: "Course Guidance"
 };
 
+let duplicateStorageCleanupDone = false;
 async function loadContentData() {
+    if (!duplicateStorageCleanupDone) {
+        duplicateStorageCleanupDone = true;
+        const duplicatePath = "Year 3/77286c01-bab4-41c1-8945-9a914a0f7e3b/semester-1/past_paper/1797976082481-1-Physiology-test-1-2022---SomForge-.pdf";
+        const cleanupResult = await supabaseClient.storage.from(STORAGE_BUCKET).remove([duplicatePath]);
+        if (cleanupResult.error) console.warn("Duplicate storage cleanup could not be completed:", cleanupResult.error.message);
+    }
     const list = document.getElementById("materialsList");
     if (!list) return;
     list.innerHTML = '<p class="empty">Loading resources…</p>';
@@ -2033,11 +2040,34 @@ async function publishLearningMaterial(event) {
             return;
         }
         const details = await getUploadFileDetails(file);
+        if (!window.crypto?.subtle) { status.textContent = "Secure duplicate checking is unavailable in this browser. Update the browser before uploading."; return; }
+        const digest = await window.crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+        const contentHash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
         const baseName = details.filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
         const resourceTitle = files.length === 1 && titleOverride
             ? titleOverride
             : (baseName || "Untitled resource").slice(0, 140);
-        prepared.push({ file, materialType, details, resourceTitle });
+        prepared.push({ file, materialType, details, resourceTitle, contentHash });
+    }
+
+    // SHA-256 compares file contents, so renamed copies are also detected.
+    const batchHashes = new Set();
+    for (const item of prepared) {
+        if (batchHashes.has(item.contentHash)) {
+            status.textContent = "Duplicate content found within this batch. Remove the repeated file; nothing has been uploaded.";
+            return;
+        }
+        batchHashes.add(item.contentHash);
+        const { data: matches, error: lookupError } = await supabaseClient.from("learning_materials")
+            .select("id,title,year_level").eq("content_sha256", item.contentHash).limit(1);
+        if (lookupError) {
+            status.textContent = "Duplicate check failed: " + lookupError.message + ". Nothing has been uploaded.";
+            return;
+        }
+        if (matches?.length) {
+            status.textContent = "This file's content is already uploaded as “" + matches[0].title + "” (" + matches[0].year_level + "). Use the Move an existing resource tool if it needs a different location.";
+            return;
+        }
     }
 
     button.disabled = true;
@@ -2056,7 +2086,7 @@ async function publishLearningMaterial(event) {
                 const { error: insertError } = await supabaseClient.from("learning_materials").insert({
                     title: item.resourceTitle, description: description || null, subject_id: course.subject_id || null,
                     material_type: item.materialType, file_url: uploadData.path, year_level: year,
-                    course_id: courseId, term, content_category: category
+                    course_id: courseId, term, content_category: category, content_sha256: item.contentHash
                 });
                 if (insertError) {
                     await supabaseClient.storage.from(STORAGE_BUCKET).remove([uploadData.path]);
