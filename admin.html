@@ -906,21 +906,22 @@ input,select,textarea{font-size:15px;min-height:42px}
             </div>
             <div class="content-layout">
                 <form id="materialForm" class="content-form">
-                    <h3>Publish a resource</h3>
-                    <label for="materialTitle">Resource title</label>
-                    <input id="materialTitle" name="title" type="text" maxlength="140" placeholder="e.g. Upper limb lecture notes" required>
-                    <label for="materialDescription">Description <span>(optional)</span></label>
-                    <textarea id="materialDescription" name="description" rows="3" maxlength="600" placeholder="Briefly describe what students will find in this resource."></textarea>
+                    <h3>Bulk publish materials</h3>
+                    <p class="form-hint">Choose one course and category, then add several files. Each file will become its own resource in the student library.</p>
+                    <label for="materialTitle">Title override <span>(optional; used when uploading one file)</span></label>
+                    <input id="materialTitle" name="title" type="text" maxlength="140" placeholder="Leave blank to use the file name">
+                    <label for="materialDescription">Shared description <span>(optional; applied to every file)</span></label>
+                    <textarea id="materialDescription" name="description" rows="3" maxlength="600" placeholder="Briefly describe these resources."></textarea>
                     <div class="form-grid">
                         <div><label for="materialYear">Academic year</label><select id="materialYear" required><option value="Year 2">Year 2</option><option value="Year 3">Year 3</option></select></div>
                         <div><label for="materialCourse">Course</label><select id="materialCourse" required><option value="">Choose a course</option></select></div>
                         <div><label for="materialTerm">Semester</label><select id="materialTerm" required><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div>
                         <div><label for="materialCategory">Category</label><select id="materialCategory" required><option value="course_document">SomForge Notes</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="course_guidance">Course Guidance</option></select></div>
                     </div>
-                    <label for="materialFile">File</label>
-                    <input id="materialFile" type="file" accept=".pdf,.ppt,.pptx,.mp4,.webm,.mov,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,video/mp4,video/webm,video/quicktime" required>
-                    <p class="form-hint">Accepted: PDF, PowerPoint and common video formats. Maximum file size: 50 MB.</p>
-                    <button class="publish-btn" id="publishMaterialBtn" type="submit">Publish resource</button>
+                    <label for="materialFile">Files</label>
+                    <input id="materialFile" type="file" multiple accept=".pdf,.ppt,.pptx,.mp4,.webm,.mov,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,video/mp4,video/webm,video/quicktime" required>
+                    <p class="form-hint">Select multiple files at once. Accepted: PDF, PowerPoint and common video formats. Maximum 50 MB per file. Uploads run one at a time so a failed file does not cancel the others.</p>
+                    <button class="publish-btn" id="publishMaterialBtn" type="submit">Publish selected materials</button>
                     <p id="uploadStatus" class="upload-status" role="status"></p>
                 </form>
                 <div class="library-panel">
@@ -1964,22 +1965,17 @@ async function getMaterialType(file) {
 
 async function publishLearningMaterial(event) {
     event.preventDefault();
-    const title = document.getElementById("materialTitle").value.trim();
+    const titleOverride = document.getElementById("materialTitle").value.trim();
     const description = document.getElementById("materialDescription").value.trim();
     const year = document.getElementById("materialYear").value;
     const courseId = document.getElementById("materialCourse").value;
     const term = Number(document.getElementById("materialTerm").value);
     const category = document.getElementById("materialCategory").value;
-    const file = document.getElementById("materialFile").files[0];
+    const files = Array.from(document.getElementById("materialFile").files || []);
     const status = document.getElementById("uploadStatus");
     const button = document.getElementById("publishMaterialBtn");
     const course = courses.find(row => row.id === courseId);
-    const materialType = file ? await getMaterialType(file) : null;
 
-    if (!title) {
-        status.textContent = "Enter a resource title.";
-        return;
-    }
     if (!courseId || !course) {
         status.textContent = "Choose a course from the course list. If the list is empty, refresh the page and try again.";
         return;
@@ -1988,12 +1984,8 @@ async function publishLearningMaterial(event) {
         status.textContent = "The selected course does not match the chosen academic year. Please reselect the course.";
         return;
     }
-    if (!file) {
-        status.textContent = "Choose a file to upload.";
-        return;
-    }
-    if (!materialType) {
-        status.textContent = "This file type is not supported. Choose a PDF, PowerPoint or video file.";
+    if (!files.length) {
+        status.textContent = "Choose at least one file to upload.";
         return;
     }
     if (![1, 2].includes(term) || Number(course.semester) !== term) {
@@ -2004,45 +1996,71 @@ async function publishLearningMaterial(event) {
         status.textContent = "Choose a valid resource category.";
         return;
     }
-    if (file.size > 50 * 1024 * 1024) {
-        status.textContent = "This file is larger than the 50 MB upload limit.";
-        return;
+
+    // Validate the complete batch before uploading its first file.
+    const prepared = [];
+    for (const file of files) {
+        if (file.size > 50 * 1024 * 1024) {
+            status.textContent = file.name + " is larger than the 50 MB per-file limit. No files have been uploaded.";
+            return;
+        }
+        const materialType = await getMaterialType(file);
+        if (!materialType) {
+            status.textContent = file.name + " is not a supported PDF, PowerPoint or video file. No files have been uploaded.";
+            return;
+        }
+        const details = await getUploadFileDetails(file);
+        const baseName = details.filename.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+        const resourceTitle = files.length === 1 && titleOverride
+            ? titleOverride
+            : (baseName || "Untitled resource").slice(0, 140);
+        prepared.push({ file, materialType, details, resourceTitle });
     }
+
     button.disabled = true;
-    status.textContent = "Preparing file…";
-    const uploadDetails = await getUploadFileDetails(file);
-    status.textContent = "Uploading file securely…";
-    const path = year + "/" + courseId + "/semester-" + term + "/" + category + "/" + Date.now() + "-" + uploadDetails.filename;
-    let uploadData;
+    let succeeded = 0;
+    const failures = [];
     try {
-        uploadData = await uploadFileWithProgress(file, path, status, uploadDetails.contentType);
-    } catch (uploadError) {
-        status.textContent = "Upload failed: " + uploadError.message;
+        for (let i = 0; i < prepared.length; i++) {
+            const item = prepared[i];
+            const path = year + "/" + courseId + "/semester-" + term + "/" + category + "/" + Date.now() + "-" + (i + 1) + "-" + item.details.filename;
+            status.textContent = "Uploading " + (i + 1) + " of " + prepared.length + ": " + item.resourceTitle;
+            let uploadData;
+            try {
+                uploadData = await uploadFileWithProgress(item.file, path, status, item.details.contentType);
+                status.textContent = "Saving " + (i + 1) + " of " + prepared.length + ": " + item.resourceTitle;
+                const { error: insertError } = await supabaseClient.from("learning_materials").insert({
+                    title: item.resourceTitle, description: description || null, subject_id: course.subject_id || null,
+                    material_type: item.materialType, file_url: uploadData.path, year_level: year,
+                    course_id: courseId, term, content_category: category
+                });
+                if (insertError) {
+                    await supabaseClient.storage.from(STORAGE_BUCKET).remove([uploadData.path]);
+                    throw insertError;
+                }
+                succeeded++;
+            } catch (fileError) {
+                failures.push(item.file.name + ": " + (fileError.message || "Upload failed"));
+            }
+        }
+    } finally {
         button.disabled = false;
-        return;
     }
-    status.textContent = "Saving resource details…";
-    const { error: insertError } = await supabaseClient.from("learning_materials").insert({
-        title, description: description || null, subject_id: course.subject_id || null,
-        material_type: materialType, file_url: uploadData.path, year_level: year,
-        course_id: courseId, term, content_category: category
-    });
-    if (insertError) {
-        await supabaseClient.storage.from(STORAGE_BUCKET).remove([uploadData.path]);
-        status.textContent = "The file uploaded, but its details could not be saved: " + insertError.message;
-        button.disabled = false;
-        return;
-    }
+
     document.getElementById("materialForm").reset();
     document.getElementById("materialYear").value = year;
     document.getElementById("materialTerm").value = String(term);
     populateCourseOptions();
-    status.textContent = "Resource published. It is now listed in the student course library.";
-    button.disabled = false;
     await loadContentData();
-    showMessage("Learning resource published successfully.");
-}
 
+    if (failures.length) {
+        status.textContent = succeeded + " of " + prepared.length + " materials published. " + failures.length + " failed: " + failures.join(" | ");
+        showMessage(succeeded + " materials published; " + failures.length + " failed. You can retry the failed files.", failures.length ? "error" : "success");
+    } else {
+        status.textContent = "All " + succeeded + " materials published successfully to the student library.";
+        showMessage(succeeded + " learning materials published successfully.");
+    }
+}
 async function deleteLearningMaterial(id) {
     const item = learningMaterials.find(row => row.id === id);
     if (!item || !confirm("Delete “" + item.title + "”? This removes it from the student library.")) return;
