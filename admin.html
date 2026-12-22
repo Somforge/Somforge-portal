@@ -358,7 +358,7 @@ input{font-family:inherit}.search{width:280px;padding:11px 13px;border:1px solid
 .library-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .library-heading h3{margin-bottom:4px}.library-heading p{font-size:11px;color:var(--muted)}
 .library-heading .search{width:210px}
-.materials-list{display:grid;gap:9px;max-height:620px;overflow:auto}
+.materials-list{display:grid;gap:9px;max-height:620px;overflow:auto}.move-material-panel{margin-top:20px;padding:17px;border:1px solid var(--border);border-radius:7px;background:#f8f5ef}.move-material-panel h4{font-size:18px;color:var(--navy);margin-bottom:6px}.move-material-panel label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px}.move-material-panel select{width:100%;padding:11px;border:1px solid var(--border);border-radius:5px;background:white;font:14px Arial,sans-serif}
 .material-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px;border:1px solid var(--border);border-radius:6px;background:#fff}
 .material-row h4{font-size:12px;color:var(--navy);margin-bottom:5px}.material-row p{font-size:10px;line-height:1.5;color:var(--muted)}
 .material-row button{flex:0 0 auto;border:1px solid #e7c7c2;background:#fbefed;color:#a33d35;border-radius:4px;padding:8px 10px;font-size:10px;font-weight:700;cursor:pointer}
@@ -926,7 +926,7 @@ input,select,textarea{font-size:15px;min-height:42px}
                 </form>
                 <div class="library-panel">
                     <div class="library-heading"><div><h3>Published resources</h3><p id="materialCount">Loading library…</p></div><input id="materialSearch" class="search" type="search" placeholder="Search resources…"></div>
-                    <div id="materialsList" class="materials-list"><p class="empty">Loading resources…</p></div>
+                    <div id="materialsList" class="materials-list"><p class="empty">Loading resources…</p></div><div class="move-material-panel"><h4>Move an existing resource</h4><p class="form-hint">Transfer a published resource to another year, semester, course or category without uploading it again.</p><label for="moveMaterialSelect">Resource</label><select id="moveMaterialSelect"><option value="">Choose a resource</option></select><div class="form-grid"><div><label for="moveMaterialYear">Academic year</label><select id="moveMaterialYear"><option>Year 2</option><option>Year 3</option></select></div><div><label for="moveMaterialTerm">Semester</label><select id="moveMaterialTerm"><option value="1">Semester 1</option><option value="2">Semester 2</option></select></div><div><label for="moveMaterialCourse">Course</label><select id="moveMaterialCourse"><option value="">Choose a course</option></select></div><div><label for="moveMaterialCategory">Category</label><select id="moveMaterialCategory"><option value="course_document">SomForge Notes</option><option value="past_paper">Past Papers</option><option value="quiz">Quizzes</option><option value="course_guidance">Course Guidance</option></select></div></div><button class="publish-btn" id="moveMaterialBtn" type="button">Move resource</button><p id="moveMaterialStatus" class="upload-status"></p></div>
                 </div>
             </div>
         </section>
@@ -1800,6 +1800,28 @@ function populateCourseOptions() {
     }
 }
 
+function populateMoveMaterialOptions() {
+ const el=document.getElementById("moveMaterialSelect"); if(!el)return;
+ const old=el.value; el.innerHTML='<option value="">Choose a resource</option>'+learningMaterials.map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.title+' · '+x.year_level)+'</option>').join("");
+ if(learningMaterials.some(x=>x.id===old))el.value=old;
+}
+function populateMoveCourseOptions() {
+ const y=document.getElementById("moveMaterialYear").value,t=Number(document.getElementById("moveMaterialTerm").value),el=document.getElementById("moveMaterialCourse");
+ const rows=courses.filter(x=>x.year_level===y&&Number(x.semester)===t&&x.course_code).sort((a,b)=>String(a.course_code).localeCompare(String(b.course_code)));
+ el.innerHTML='<option value="">Choose a course</option>'+rows.map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.course_code+' · '+x.title)+'</option>').join("");
+}
+async function moveLearningMaterial(){
+ const id=document.getElementById("moveMaterialSelect").value,y=document.getElementById("moveMaterialYear").value,t=Number(document.getElementById("moveMaterialTerm").value),cid=document.getElementById("moveMaterialCourse").value,cat=document.getElementById("moveMaterialCategory").value,status=document.getElementById("moveMaterialStatus"),btn=document.getElementById("moveMaterialBtn"),item=learningMaterials.find(x=>x.id===id),course=courses.find(x=>x.id===cid);
+ if(!item){status.textContent="Choose a resource.";return;}
+ if(!course||course.year_level!==y||Number(course.semester)!==t||!categoryLabels[cat]){status.textContent="Choose a valid course, year, semester and category.";return;}
+ if(!confirm("Move "+item.title+" to "+y+" · "+course.course_code+" · Semester "+t+"?"))return;
+ btn.disabled=true;status.textContent="Moving resource…";
+ const r=await supabaseClient.from("learning_materials").update({year_level:y,course_id:cid,subject_id:course.subject_id||null,term:t,content_category:cat}).eq("id",id);
+ btn.disabled=false;
+ if(r.error){status.textContent="Move failed: "+r.error.message;return;}
+ status.textContent="Moved successfully. The existing file was retained; no re-upload was needed.";
+ showMessage("Resource moved successfully.");await loadContentData();
+}
 function renderLearningMaterials() {
     const list = document.getElementById("materialsList");
     const search = document.getElementById("materialSearch").value.trim().toLowerCase();
@@ -1818,6 +1840,7 @@ function renderLearningMaterials() {
         const course = courses.find(row => row.id === item.course_id);
         return '<article class="material-row"><div><h4>' + escapeHTML(item.title || "Untitled resource") + '</h4><p><span class="material-tag">' + escapeHTML(item.year_level || "Year not set") + '</span><span class="material-tag">' + escapeHTML(course?.title || "Course unavailable") + '</span><span class="material-tag">Term ' + escapeHTML(item.term || "—") + '</span><span class="material-tag">' + escapeHTML(categoryLabels[item.content_category] || "Uncategorised") + '</span></p><p>' + escapeHTML(item.description || "No description") + '</p></div><button type="button" onclick="deleteLearningMaterial(\'' + item.id + '\')">Delete</button></article>';
     }).join("");
+    populateMoveMaterialOptions();
 }
 
 
@@ -2453,6 +2476,17 @@ document.getElementById("materialCourse").addEventListener("change", function ()
     }
 });
 document.getElementById("materialSearch").addEventListener("input", renderLearningMaterials);
+document.getElementById("moveMaterialYear")?.addEventListener("change",populateMoveCourseOptions);
+document.getElementById("moveMaterialTerm")?.addEventListener("change",populateMoveCourseOptions);
+document.getElementById("moveMaterialBtn")?.addEventListener("click",moveLearningMaterial);
+document.getElementById("moveMaterialSelect")?.addEventListener("change",function(){
+ const x=learningMaterials.find(r=>r.id===this.value);if(!x)return;
+ document.getElementById("moveMaterialYear").value=x.year_level||"Year 2";
+ document.getElementById("moveMaterialTerm").value=String(x.term||1);populateMoveCourseOptions();
+ document.getElementById("moveMaterialCourse").value=x.course_id||"";
+ document.getElementById("moveMaterialCategory").value=x.content_category||"course_document";
+});
+
 document.getElementById("refreshContentBtn").addEventListener("click", loadContentData);
 
 
