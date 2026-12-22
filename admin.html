@@ -2020,6 +2020,7 @@ async function publishLearningMaterial(event) {
     button.disabled = true;
     let succeeded = 0;
     const failures = [];
+    const failedFiles = [];
     try {
         for (let i = 0; i < prepared.length; i++) {
             const item = prepared[i];
@@ -2041,25 +2042,30 @@ async function publishLearningMaterial(event) {
                 succeeded++;
             } catch (fileError) {
                 failures.push(item.file.name + ": " + (fileError.message || "Upload failed"));
+                failedFiles.push(item.file);
             }
         }
     } finally {
         button.disabled = false;
     }
 
-    document.getElementById("materialForm").reset();
-    document.getElementById("materialYear").value = year;
-    document.getElementById("materialTerm").value = String(term);
+    if (failures.length) {
+        // Keep only failed files selected so the administrator can retry without duplicating successes.
+        const retryFiles = new DataTransfer();
+        failedFiles.forEach(file => retryFiles.items.add(file));
+        document.getElementById("materialFile").files = retryFiles.files;
+        status.textContent = succeeded + " of " + prepared.length + " materials published. " + failures.length + " failed and remain selected for retry: " + failures.join(" | ");
+    } else {
+        document.getElementById("materialForm").reset();
+        document.getElementById("materialYear").value = year;
+        document.getElementById("materialTerm").value = String(term);
+        status.textContent = "All " + succeeded + " materials published successfully to the student library.";
+    }
     populateCourseOptions();
     await loadContentData();
-
-    if (failures.length) {
-        status.textContent = succeeded + " of " + prepared.length + " materials published. " + failures.length + " failed: " + failures.join(" | ");
-        showMessage(succeeded + " materials published; " + failures.length + " failed. You can retry the failed files.", failures.length ? "error" : "success");
-    } else {
-        status.textContent = "All " + succeeded + " materials published successfully to the student library.";
-        showMessage(succeeded + " learning materials published successfully.");
-    }
+    showMessage(failures.length
+        ? succeeded + " materials published; " + failures.length + " failed and remain selected for retry."
+        : succeeded + " learning materials published successfully.", failures.length ? "error" : "success");
 }
 async function deleteLearningMaterial(id) {
     const item = learningMaterials.find(row => row.id === id);
