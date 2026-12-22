@@ -1783,13 +1783,20 @@ async function loadContentData() {
 
 function populateCourseOptions() {
     const year = document.getElementById("materialYear").value;
+    const semester = Number(document.getElementById("materialTerm").value);
     const select = document.getElementById("materialCourse");
     const previous = select.value;
-    const available = courses.filter(course => course.year_level === year && [1, 2].includes(Number(course.semester)));
+    const available = courses
+        .filter(course => course.year_level === year && Number(course.semester) === semester && course.course_code)
+        .sort((a, b) => String(a.course_code).localeCompare(String(b.course_code)));
     select.innerHTML = '<option value="">Choose a course</option>' + available.map(course =>
-        '<option value="' + escapeHTML(course.id) + '" data-semester="' + escapeHTML(course.semester) + '">' + escapeHTML(course.title + " · " + (course.course_code || "Code pending") + " · Semester " + course.semester) + '</option>'
+        '<option value="' + escapeHTML(course.id) + '">' + escapeHTML(course.course_code + " · " + course.title) + '</option>'
     ).join("");
-    if (available.some(course => course.id === previous)) select.value = previous;
+    if (available.some(course => course.id === previous)) {
+        select.value = previous;
+    } else {
+        select.value = "";
+    }
 }
 
 function renderLearningMaterials() {
@@ -2412,10 +2419,13 @@ document.getElementById("searchInput")
 
 document.getElementById("materialForm").addEventListener("submit", publishLearningMaterial);
 document.getElementById("materialYear").addEventListener("change", populateCourseOptions);
+document.getElementById("materialTerm").addEventListener("change", populateCourseOptions);
 document.getElementById("materialCourse").addEventListener("change", function () {
     const selected = courses.find(course => course.id === this.value);
     if (selected && [1, 2].includes(Number(selected.semester))) {
         document.getElementById("materialTerm").value = String(selected.semester);
+        populateCourseOptions();
+        document.getElementById("materialCourse").value = selected.id;
     }
 });
 document.getElementById("materialSearch").addEventListener("input", renderLearningMaterials);
