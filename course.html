@@ -1048,6 +1048,13 @@ body{font-size:16px}
 .quiz-correct{color:#24764d;font-weight:800}
 .quiz-incorrect{color:#a12c24;font-weight:800}
 @media(max-width:680px){.quiz-timer{top:68px}.quiz-question{padding:13px}}
+
+.spotter-question-image{margin:14px 0 16px;max-width:900px}
+.spotter-image-stage{position:relative;display:inline-block;max-width:100%;background:#f2f0eb;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.spotter-image-stage img{display:block;max-width:100%;max-height:620px;width:auto;height:auto;object-fit:contain}
+.spotter-image-pin{position:absolute;transform:translate(-50%,-50%);width:28px;height:28px;display:grid;place-items:center;border:2px solid #fff;border-radius:50%;background:#9a8057;color:#fff;font-size:12px;font-weight:800;box-shadow:0 2px 7px rgba(0,0,0,.3)}
+.spotter-question-image figcaption{margin-top:6px;color:var(--muted);font-size:11px;line-height:1.5}
+.spotter-question-image figcaption a{color:#725a35;text-decoration:underline}
 </style>
 <style id="somforge-readability-refinement">
 /* SomForge readability refinement */
@@ -1544,7 +1551,7 @@ async function loadTermMaterials() {
 
     const { data: quizzes, error: quizError } = await supabaseClient
         .from("topic_quizzes")
-        .select("id,title,instructions,time_limit_seconds,max_attempts,available_from,available_until,status,quiz_type,exam_year,exam_programme,exam_paper_name")
+        .select("id,title,instructions,time_limit_seconds,max_attempts,available_from,available_until,status,quiz_type,exam_year,exam_programme,exam_paper_name,anatomy_subdivision,anatomy_topic")
         .eq("course_id", currentCourse.id)
         .eq("term", currentTerm)
         .eq("status", "published")
@@ -1639,6 +1646,59 @@ function renderCategories() {
 }
 
 
+
+
+async function appendSpotterImage(container, question) {
+    if (!question?.image_path) return;
+    const figure = document.createElement("figure");
+    figure.className = "spotter-question-image";
+    const imageHost = document.createElement("div");
+    imageHost.className = "spotter-image-stage";
+    const { data, error } = await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrl(question.image_path, 600);
+    if (error || !data?.signedUrl) {
+        const unavailable = document.createElement("p");
+        unavailable.className = "material-meta";
+        unavailable.textContent = "The specimen image could not be loaded. Please refresh and try again.";
+        figure.appendChild(unavailable);
+        container.appendChild(figure);
+        return;
+    }
+    const image = document.createElement("img");
+    image.src = data.signedUrl;
+    image.alt = question.image_alt_text || "Anatomy spotter image";
+    image.loading = "lazy";
+    image.decoding = "async";
+    imageHost.appendChild(image);
+    const markers = Array.isArray(question.image_markers) ? question.image_markers : [];
+    markers.forEach((marker, index) => {
+        const x = Number(marker.x), y = Number(marker.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 100 || y < 0 || y > 100) return;
+        const pin = document.createElement("span");
+        pin.className = "spotter-image-pin";
+        pin.style.left = x + "%";
+        pin.style.top = y + "%";
+        pin.textContent = String(marker.number || index + 1);
+        pin.setAttribute("aria-label", "Marker " + pin.textContent);
+        imageHost.appendChild(pin);
+    });
+    figure.appendChild(imageHost);
+    const creditText = question.image_credit || "";
+    const sourceUrl = question.image_source_url || "";
+    if (creditText || sourceUrl) {
+        const caption = document.createElement("figcaption");
+        caption.textContent = creditText;
+        if (sourceUrl) {
+            const link = document.createElement("a");
+            link.href = sourceUrl;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = creditText ? " · Image source" : "Image source";
+            caption.appendChild(link);
+        }
+        figure.appendChild(caption);
+    }
+    container.appendChild(figure);
+}
 
 /* STUDENT TOPIC QUIZZES — questions and answer keys are served by the protected Edge Function. */
 async function renderTopicQuizzes(panel) {
@@ -1784,6 +1844,7 @@ async function beginTopicQuiz(quiz, card, startButton, mode = "examination") {
         const legend = document.createElement("legend");
         legend.textContent = (index + 1) + ". " + cleanQuizQuestionText(question.question_text);
         field.appendChild(legend);
+        if (question.image_path) appendSpotterImage(field, question);
         question.options.forEach(option => {
             const label = document.createElement("label");
             label.className = "quiz-option";
@@ -1914,6 +1975,7 @@ async function beginPracticeQuiz(quiz, card, startButton) {
         const legend = document.createElement("legend");
         legend.textContent = (index + 1) + ". " + cleanQuizQuestionText(question.question_text);
         field.appendChild(legend);
+        if (question.image_path) appendSpotterImage(field, question);
         question.options.forEach(option => {
             const label = document.createElement("label");
             label.className = "quiz-option";
