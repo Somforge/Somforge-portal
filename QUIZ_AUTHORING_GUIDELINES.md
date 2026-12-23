@@ -48,7 +48,7 @@ Purpose: This document records the rules for creating SomForge website quizzes. 
 - Use a meaningful time limit that rewards preparation and efficient reasoning.
 - Current starting standard: approximately 8 minutes for 12 questions (about 40 seconds per question). Adjust when question complexity or number makes that unfair.
 - Do not use an unnecessarily generous time limit such as 15 minutes for 10 straightforward questions.
-- Default to one attempt unless the administrator specifies otherwise.
+- Default to three attempts unless the administrator specifies otherwise.
 - Do not make questions artificially obscure merely to make the quiz harder. Challenge should come from sound application and reasoning.
 
 ## 7. Workflow before publication
