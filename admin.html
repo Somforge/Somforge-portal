@@ -2399,7 +2399,7 @@ async function saveQuizDraft(event) {
       quiz_type:quizType,exam_year:quizType==="examination"?examYear:null,
       exam_programme:quizType==="examination"?examProgramme:null,exam_paper_name:quizType==="examination"?examPaperName:null,
       title:document.getElementById("quizTitle").value.trim(),instructions:document.getElementById("quizInstructions").value.trim()||null,
-      status:"draft",time_limit_seconds:timeMinutes*60,max_attempts:Number(document.getElementById("quizAttempts").value||1),
+      status:"draft",time_limit_seconds:timeMinutes*60,max_attempts:Number(document.getElementById("quizAttempts").value||3),
       show_explanations:true,created_by:user.id
     }).select().single();
     if(error)throw error; quizId=quiz.id;
