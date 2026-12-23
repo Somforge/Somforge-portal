@@ -1729,13 +1729,19 @@ async function renderTopicQuizzes(panel) {
         } else {
             card.appendChild(info);
         }
-        if (completedAttempts.length < (quiz.max_attempts || 1)) {
+        const practiceButton = document.createElement("button");
+        practiceButton.type = "button";
+        practiceButton.className = "material-button";
+        practiceButton.textContent = "Practice mode · Untimed";
+        practiceButton.addEventListener("click", () => beginTopicQuiz(quiz, card, practiceButton, "practice"));
+        cardActions.appendChild(practiceButton);
+        if (completedAttempts.length < (quiz.max_attempts || 3)) {
             const startButton = document.createElement("button");
             startButton.type = "button";
             startButton.className = "material-button";
-            startButton.textContent = activeAttempt ? "Continue quiz" :
-                (completedAttempts.length ? "Start attempt " + (completedAttempts.length + 1) : "Start quiz");
-            startButton.addEventListener("click", () => beginTopicQuiz(quiz, card, startButton));
+            startButton.textContent = activeAttempt ? "Continue examination" :
+                (completedAttempts.length ? "Examination attempt " + (completedAttempts.length + 1) : "Examination mode · Timed");
+            startButton.addEventListener("click", () => beginTopicQuiz(quiz, card, startButton, "examination"));
             cardActions.appendChild(startButton);
         }
         if (cardActions.childElementCount) card.appendChild(cardActions);
@@ -1744,7 +1750,9 @@ async function renderTopicQuizzes(panel) {
     }
 }
 
-async function beginTopicQuiz(quiz, card, startButton) {
+async function beginTopicQuiz(quiz, card, startButton, mode = "examination") {
+    if (mode === "practice") return beginPracticeQuiz(quiz, card, startButton);
+
     startButton.disabled = true;
     startButton.textContent = "Loading quiz...";
     const { data, error } = await supabaseClient.functions.invoke("topic-quiz", {
@@ -1868,6 +1876,99 @@ async function beginTopicQuiz(quiz, card, startButton) {
         clearInterval(timer);
         submitQuiz();
     });
+}
+
+async function beginPracticeQuiz(quiz, card, startButton) {
+    startButton.disabled = true;
+    startButton.textContent = "Loading practice questions...";
+    const { data, error } = await supabaseClient.functions.invoke("topic-quiz", {
+        body: { action: "practice_start", quiz_id: quiz.id }
+    });
+    if (error || data?.error) {
+        startButton.disabled = false;
+        startButton.textContent = "Practice mode · Untimed";
+        showMessage(card, data?.error || error?.message || "Unable to start practice. Please try again.", true);
+        return;
+    }
+    const area = document.createElement("section");
+    area.className = "topic-quiz-player";
+    card.replaceChildren(area);
+    const heading = document.createElement("h3");
+    heading.textContent = quiz.title + " · Practice mode";
+    const note = document.createElement("p");
+    note.className = "material-meta";
+    note.textContent = "Untimed practice · Feedback and explanations appear after each answer.";
+    const progress = document.createElement("p");
+    progress.className = "material-meta";
+    const questionHost = document.createElement("div");
+    area.append(heading, note, progress, questionHost);
+    let index = 0, correctCount = 0, checked = false;
+    const questions = data.questions || [];
+    function showQuestion() {
+        checked = false;
+        questionHost.replaceChildren();
+        const question = questions[index];
+        progress.textContent = "Question " + (index + 1) + " of " + questions.length;
+        const field = document.createElement("fieldset");
+        field.className = "quiz-question";
+        const legend = document.createElement("legend");
+        legend.textContent = (index + 1) + ". " + cleanQuizQuestionText(question.question_text);
+        field.appendChild(legend);
+        question.options.forEach(option => {
+            const label = document.createElement("label");
+            label.className = "quiz-option";
+            const radio = document.createElement("input");
+            radio.type = "radio"; radio.name = "practice-question-" + question.id; radio.value = option.key;
+            const text = document.createElement("span"); text.textContent = option.label + ". " + option.text;
+            label.append(radio, text); field.appendChild(label);
+        });
+        const feedback = document.createElement("div");
+        const check = document.createElement("button");
+        check.type = "button"; check.className = "material-button"; check.textContent = "Check answer";
+        check.addEventListener("click", async () => {
+            if (checked) return;
+            const chosen = field.querySelector('input[type="radio"]:checked');
+            if (!chosen) { showMessage(questionHost, "Select an answer first."); return; }
+            check.disabled = true; check.textContent = "Checking...";
+            const { data: result, error: checkError } = await supabaseClient.functions.invoke("topic-quiz", {
+                body: { action: "practice_check", quiz_id: quiz.id, question_id: question.id, selected_option: chosen.value }
+            });
+            if (checkError || result?.error) {
+                check.disabled = false; check.textContent = "Try checking again";
+                showMessage(feedback, result?.error || checkError?.message || "Could not check this answer.", true); return;
+            }
+            checked = true;
+            if (result.is_correct) correctCount++;
+            field.querySelectorAll("input").forEach(input => input.disabled = true);
+            const outcome = document.createElement("p");
+            outcome.className = result.is_correct ? "quiz-correct" : "quiz-incorrect";
+            outcome.textContent = result.is_correct ? "Correct." : "Not quite. The correct answer is " + result.correct_option + ".";
+            feedback.appendChild(outcome);
+            if (result.explanation) { const explanation = document.createElement("p"); explanation.textContent = result.explanation; feedback.appendChild(explanation); }
+            check.remove();
+            const next = document.createElement("button");
+            next.type = "button"; next.className = "material-button";
+            next.textContent = index + 1 === questions.length ? "Finish practice" : "Next question";
+            next.addEventListener("click", () => { index++; if (index < questions.length) showQuestion(); else showPracticeSummary(); });
+            questionHost.appendChild(next);
+        });
+        questionHost.append(field, check, feedback);
+    }
+    function showPracticeSummary() {
+        area.replaceChildren();
+        const title = document.createElement("h3"); title.textContent = "Practice completed";
+        const score = document.createElement("div"); score.className = "quiz-result-score";
+        score.textContent = correctCount + " / " + questions.length + " correct";
+        const percent = document.createElement("div"); percent.className = "quiz-result-percent";
+        percent.textContent = Math.round(correctCount / questions.length * 100) + "%";
+        const message = document.createElement("p"); message.className = "material-meta";
+        message.textContent = "Untimed practice session. You can repeat it whenever you want.";
+        const again = document.createElement("button"); again.type = "button"; again.className = "material-button";
+        again.textContent = "Practise again"; again.addEventListener("click", () => beginPracticeQuiz(quiz, card, again));
+        area.append(title, score, percent, message, again);
+    }
+    if (!questions.length) { showMessage(area, "No questions are available for practice.", true); return; }
+    showQuestion();
 }
 
 function cleanQuizQuestionText(text) {
