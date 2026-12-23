@@ -1942,7 +1942,8 @@ async function beginPracticeQuiz(quiz, card, startButton) {
             field.querySelectorAll("input").forEach(input => input.disabled = true);
             const outcome = document.createElement("p");
             outcome.className = result.is_correct ? "quiz-correct" : "quiz-incorrect";
-            outcome.textContent = result.is_correct ? "Correct." : "Not quite. The correct answer is " + result.correct_option + ".";
+            const correctChoice = question.options.find(option => option.key === result.correct_option);
+            outcome.textContent = result.is_correct ? "Correct." : "Not quite. Correct answer: " + (correctChoice ? correctChoice.label + ". " + correctChoice.text : result.correct_option);
             feedback.appendChild(outcome);
             if (result.explanation) { const explanation = document.createElement("p"); explanation.textContent = result.explanation; feedback.appendChild(explanation); }
             check.remove();
