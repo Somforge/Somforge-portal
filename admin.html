@@ -1860,7 +1860,7 @@ function renderLearningMaterials() {
 }
 
 
-function createUploadProgress(statusElement) {
+function createUploadProgress(statusElement, batchProgress = null) {
     let panel = statusElement.parentElement.querySelector(".upload-progress");
     if (!panel) {
         panel = document.createElement("div");
@@ -1878,30 +1878,58 @@ function createUploadProgress(statusElement) {
     const mb = bytes => (bytes / (1024 * 1024)).toFixed(2) + " MB";
     return {
         update(loaded, total) {
-            const value = total > 0 ? Math.min(100, Math.round((loaded / total) * 100)) : 0;
+            const safeLoaded = Math.max(0, Math.min(loaded || 0, total || 0));
+            const batch = batchProgress;
+            const transferred = batch
+                ? Math.min(batch.totalBytes, batch.completedBytes + safeLoaded)
+                : safeLoaded;
+            const denominator = batch ? batch.totalBytes : (total || 0);
+            const value = denominator > 0 ? Math.min(100, Math.round((transferred / denominator) * 100)) : 0;
             panel.classList.add("active");
             panel.classList.remove("complete");
-            label.textContent = "Uploading file";
+            label.textContent = batch
+                ? "Uploading file " + batch.fileIndex + " of " + batch.fileCount
+                : "Uploading file";
             percent.textContent = value + "%";
             fill.style.width = value + "%";
             track.setAttribute("aria-valuenow", String(value));
-            detail.textContent = mb(loaded) + " of " + mb(total) + " uploaded";
+            detail.textContent = batch
+                ? mb(transferred) + " of " + mb(denominator) + " uploaded across " + batch.fileCount + " files"
+                : mb(safeLoaded) + " of " + mb(total || 0) + " uploaded";
         },
         complete() {
-            panel.classList.add("active", "complete");
-            label.textContent = "Upload complete";
-            percent.textContent = "100%";
-            fill.style.width = "100%";
-            track.setAttribute("aria-valuenow", "100");
-            track.setAttribute("aria-valuetext", "Upload complete");
-            detail.textContent = "File uploaded successfully.";
+            panel.classList.add("active");
+            if (batchProgress) {
+                const transferred = Math.min(batchProgress.totalBytes, batchProgress.completedBytes + batchProgress.currentFile.size);
+                const value = batchProgress.totalBytes > 0
+                    ? Math.min(100, Math.round((transferred / batchProgress.totalBytes) * 100))
+                    : 100;
+                label.textContent = "Uploaded file " + batchProgress.fileIndex + " of " + batchProgress.fileCount;
+                percent.textContent = value + "%";
+                fill.style.width = value + "%";
+                track.setAttribute("aria-valuenow", String(value));
+                detail.textContent = mb(transferred) + " of " + mb(batchProgress.totalBytes) + " transferred across the batch";
+                if (batchProgress.fileIndex === batchProgress.fileCount && value === 100) {
+                    panel.classList.add("complete");
+                    track.setAttribute("aria-valuetext", "Batch upload complete");
+                }
+            } else {
+                panel.classList.add("complete");
+                label.textContent = "Upload complete";
+                percent.textContent = "100%";
+                fill.style.width = "100%";
+                track.setAttribute("aria-valuenow", "100");
+                track.setAttribute("aria-valuetext", "Upload complete");
+                detail.textContent = "File uploaded successfully.";
+            }
         },
         hide() { panel.classList.remove("active"); }
     };
 }
 
-async function uploadFileWithProgress(file, path, statusElement, contentType) {
-    const progress = createUploadProgress(statusElement);
+async function uploadFileWithProgress(file, path, statusElement, contentType, batchProgress = null) {
+    if (batchProgress) batchProgress.currentFile = file;
+    const progress = createUploadProgress(statusElement, batchProgress);
     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
     if (sessionError) throw sessionError;
     if (!session?.access_token) throw new Error("Your session has expired. Please sign in again.");
@@ -2105,14 +2133,22 @@ async function publishLearningMaterial(event) {
     let succeeded = 0;
     const failures = [];
     const failedFiles = [];
+    const batchProgress = {
+        totalBytes: prepared.reduce((sum, item) => sum + item.file.size, 0),
+        completedBytes: 0,
+        fileCount: prepared.length,
+        fileIndex: 0,
+        currentFile: null
+    };
     try {
         for (let i = 0; i < prepared.length; i++) {
+            batchProgress.fileIndex = i + 1;
             const item = prepared[i];
             const path = year + "/" + courseId + "/semester-" + term + "/" + category + "/" + Date.now() + "-" + (i + 1) + "-" + item.details.filename;
             status.textContent = "Uploading " + (i + 1) + " of " + prepared.length + ": " + item.resourceTitle;
             let uploadData;
             try {
-                uploadData = await uploadFileWithProgress(item.file, path, status, item.details.contentType);
+                uploadData = await uploadFileWithProgress(item.file, path, status, item.details.contentType, batchProgress);
                 status.textContent = "Saving " + (i + 1) + " of " + prepared.length + ": " + item.resourceTitle;
                 const { error: insertError } = await supabaseClient.from("learning_materials").insert({
                     title: item.resourceTitle, description: description || null, subject_id: course.subject_id || null,
@@ -2124,6 +2160,7 @@ async function publishLearningMaterial(event) {
                     throw insertError;
                 }
                 succeeded++;
+                batchProgress.completedBytes = Math.min(batchProgress.totalBytes, batchProgress.completedBytes + item.file.size);
             } catch (fileError) {
                 failures.push(item.file.name + ": " + (fileError.message || "Upload failed"));
                 failedFiles.push(item.file);
