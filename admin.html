@@ -2440,7 +2440,27 @@ async function reviewQuizQuestions(quizId) {
     const opts=Array.isArray(q.options)?q.options:[];
     return '<form class="question-card reviewed-question" data-question-id="'+q.id+'" onsubmit="saveReviewedQuestion(event)"><div class="question-card-head"><strong>Question '+(i+1)+'</strong><span class="assessment-status">Protected answer key</span></div><label>Question text</label><textarea name="question_text" rows="3" required>'+escapeHTML(q.question_text)+'</textarea><div class="question-options">'+["A","B","C","D"].map((letter,index)=>'<div><label>Option '+letter+'</label><input name="option_'+letter+'" value="'+escapeHTML(opts[index]||"")+'" required></div>').join("")+'</div><label>Correct answer</label><select name="correct_option">'+["A","B","C","D"].map(letter=>'<option value="'+letter+'" '+(keyMap.get(q.id)===letter?"selected":"")+'>'+letter+'</option>').join("")+'</select><label>Explanation</label><textarea name="explanation" rows="2">'+escapeHTML(q.explanation||"")+'</textarea><button class="publish-btn" type="submit">Save question changes</button></form>';
   }).join("");
+  if (quiz) {
+    const settings = document.createElement("form");
+    settings.className = "question-card";
+    settings.innerHTML = '<h3>Quiz settings</h3><label>Time limit (minutes)</label><input name="time_limit_minutes" type="number" min="1" max="120" value="' + Math.max(1,Math.round((quiz.time_limit_seconds||480)/60)) + '" required><label>Maximum examination attempts</label><input name="max_attempts" type="number" min="1" max="20" value="' + (quiz.max_attempts||3) + '" required><button class="publish-btn" type="submit">Save quiz settings</button>';
+    settings.addEventListener("submit", event => saveReviewedQuizSettings(event,quizId));
+    panel.insertBefore(settings,panel.children[1]||null);
+  }
   panel.scrollIntoView({behavior:"smooth",block:"start"});
+}
+async function saveReviewedQuizSettings(event,quizId) {
+  event.preventDefault();
+  const form=event.currentTarget;
+  const minutes=Number(form.elements.namedItem("time_limit_minutes").value);
+  const attempts=Number(form.elements.namedItem("max_attempts").value);
+  if(!Number.isInteger(minutes)||minutes<1||minutes>120||!Number.isInteger(attempts)||attempts<1||attempts>20){showMessage("Enter a time limit of 1–120 minutes and 1–20 attempts.","error");return;}
+  const {error}=await supabaseClient.from("topic_quizzes").update({time_limit_seconds:minutes*60,max_attempts:attempts,updated_at:new Date().toISOString()}).eq("id",quizId);
+  if(error){showMessage("Quiz settings could not be saved: "+error.message,"error");return;}
+  const quiz=assessmentQuizzes.find(x=>x.id===quizId);
+  if(quiz){quiz.time_limit_seconds=minutes*60;quiz.max_attempts=attempts;}
+  showMessage("Quiz settings saved.");
+  await loadAssessmentData();
 }
 async function saveReviewedQuestion(event) {
   event.preventDefault();const form=event.currentTarget,id=form.dataset.questionId;
