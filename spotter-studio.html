@@ -256,7 +256,7 @@ async function editAsset(id){
  }catch(e){status("saveStatus","Could not open spotter for editing: "+(e&&e.message||String(e)),"error");}
 }
 async function deleteAsset(item){
- if(!confirm("Delete “"+(item.title||"this spotter")+"”? This removes it from student access and cannot be undone."))return;
+ if(!confirm("Delete “"+(item.title||"this spotter")+"”? This permanently removes it from student access AND deletes all attempt history for this spotter. This cannot be undone."))return;
  try{
   const {error}=await db.from("anatomy_spotter_assets").delete().eq("id",item.id);
   if(error)throw error;
