@@ -41,6 +41,7 @@ const SUPABASE_URL="https://dfgaywdtxpajsqitaszy.supabase.co";
 const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmZ2F5d2R0eHBhanNxaXRhc3p5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQwMjA5ODAsImV4cCI6MjEwOTU5Njk4MH0.BAB1xZxEi9mXfeniBnU78X8chGo_8u99xe3nYErUOeg";
 const bucket="learning-materials";
 let db=null;
+let editingAssetId=null,editingOldPath=null,editingOriginalStatus="draft";
 let pdfDoc=null,currentPage=1,scale=1.35,sourceMaterial=null,sourceTitle="",sourceId=null,selection=null,dragStart=null,cropBlob=null,cropDataUrl="",markers=[],addingPin=false,renderTask=null;
 const $=id=>document.getElementById(id);
 function status(id,msg,type=""){const el=$(id);el.textContent=msg;el.className="status "+type;}
@@ -194,12 +195,74 @@ async function saveAsset(publish){
   const answer=answerKey.map(x=>x.number+". "+x.answer).join("\n");
   const row={title,course_id:selectedCourse.value,term:Number(selectedCourse.dataset.term),prompt:promptText,answer,explanation:$("spotterExplanation").value.trim()||null,source_material_id:sourceId,source_title:sourceTitle||"Local PDF",source_page:currentPage,image_path:path,image_width:$("cropImage").naturalWidth,image_height:$("cropImage").naturalHeight,markers:manual?markers:[],answer_key:answerKey,time_limit_seconds:timeLimit,answer_mode:manual?"manual_markers":"numbered_image",status:publish?"published":"draft",created_by:user.id};
   status("saveStatus","Saving the spotter and answer key…");
-  const {data,error}=await db.from("anatomy_spotter_assets").insert(row).select("id").single();
-  if(error){await db.storage.from(bucket).remove([path]);throw new Error("Image uploaded, but the spotter record could not be saved: "+error.message);}
-  status("saveStatus",(publish?"Spotter published":"Draft saved")+" successfully. Reference: "+data.id,"ok");
+  let savedId=editingAssetId;
+  let saveQuery;
+  if(editingAssetId){
+   const {data,error}=await db.from("anatomy_spotter_assets").update(row).eq("id",editingAssetId).select("id").single();
+   if(error){await db.storage.from(bucket).remove([path]);throw new Error("Updated image uploaded, but the spotter could not be updated: "+error.message);}
+   savedId=data.id;
+   if(editingOldPath&&editingOldPath!==path)await db.storage.from(bucket).remove([editingOldPath]);
+  }else{
+   const {data,error}=await db.from("anatomy_spotter_assets").insert(row).select("id").single();
+   if(error){await db.storage.from(bucket).remove([path]);throw new Error("Image uploaded, but the spotter record could not be saved: "+error.message);}
+   savedId=data.id;
+  }
+  status("saveStatus",(publish?"Spotter published":"Draft saved")+" successfully. Reference: "+savedId,"ok");
+  editingAssetId=null;editingOldPath=null;editingOriginalStatus="draft";
+  $("saveDraft").textContent="Save as draft";$("publishAsset").textContent="Publish spotter";
   await loadAssets();
  }catch(e){console.error("SomForge spotter save failed:",e);status("saveStatus","Could not "+(publish?"publish":"save")+" spotter: "+(e && e.message||String(e)),"error");}
  finally{button.disabled=false;button.textContent=original;}
+}
+async function editAsset(id){
+ try{
+  status("saveStatus","Loading spotter for editing…");
+  const {data:item,error}=await db.from("anatomy_spotter_assets").select("*").eq("id",id).single();
+  if(error)throw error;
+  const {data:signed,error:signedError}=await db.storage.from(bucket).createSignedUrl(item.image_path,300);
+  if(signedError)throw signedError;
+  const response=await fetch(signed.signedUrl);if(!response.ok)throw new Error("Could not download the saved image.");
+  cropBlob=await response.blob();cropDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(cropBlob);});
+  $("cropImage").src=cropDataUrl;$("editorPanel").classList.remove("hide");
+  await new Promise(resolve=>{if($("cropImage").complete)resolve();else $("cropImage").onload=resolve;});
+  $("spotterTitle").value=item.title||"";$("spotterPrompt").value=item.prompt||"";$("spotterExplanation").value=item.explanation||"";
+  $("timeLimit").value=item.time_limit_seconds||60;
+  if(item.course_id){$("spotterCourse").value=item.course_id;}
+  sourceId=item.source_material_id||null;sourceTitle=item.source_title||"";
+  currentPage=Number(item.source_page)||1;
+  const manual=item.answer_mode==="manual_markers";
+  $("answerMode").value=manual?"manual_markers":"numbered_image";
+  markers=Array.isArray(item.markers)?item.markers.map(m=>({...m})):[];
+  syncAnswerMode();renderMarkers();
+  const key=Array.isArray(item.answer_key)?item.answer_key:[];
+  if(manual){
+   $("labelCount").value=Math.max(1,markers.length);buildAnswerRows();
+  }else{
+   $("labelCount").value=Math.max(1,key.length);buildAnswerRows();
+   const rows=Array.from($("answerRows").querySelectorAll(".answer-config"));
+   key.forEach((entry,index)=>{
+    const wrap=rows[index];if(!wrap)return;
+    const type=wrap.querySelector(".answer-type");type.value=entry.type||"written";type.dispatchEvent(new Event("change"));
+    wrap.querySelector(".correct-answer").value=entry.answer||"";
+    const accepted=wrap.querySelector(".accepted-answers");if(accepted)accepted.value=(entry.accepted_answers||[]).join("; ");
+    const options=wrap.querySelector(".mcq-options");if(options)options.value=(entry.options||[]).join("\n");
+    const marks=wrap.querySelector(".label-marks");if(marks)marks.value=entry.marks||1;
+   });
+  }
+  editingAssetId=item.id;editingOldPath=item.image_path;editingOriginalStatus=item.status||"draft";
+  $("saveDraft").textContent="Save changes as draft";$("publishAsset").textContent=item.status==="published"?"Save & republish":"Save & publish";
+  $("editorPanel").scrollIntoView({behavior:"smooth",block:"start"});
+  status("saveStatus","Editing "+(item.title||"spotter")+". You can replace the image by cropping a new region, adjust the answers and change the time limit.","ok");
+ }catch(e){status("saveStatus","Could not open spotter for editing: "+(e&&e.message||String(e)),"error");}
+}
+async function deleteAsset(item){
+ if(!confirm("Delete “"+(item.title||"this spotter")+"”? This removes it from student access and cannot be undone."))return;
+ try{
+  const {error}=await db.from("anatomy_spotter_assets").delete().eq("id",item.id);
+  if(error)throw error;
+  if(item.image_path)await db.storage.from(bucket).remove([item.image_path]);
+  status("saveStatus","Spotter deleted.","ok");await loadAssets();
+ }catch(e){status("saveStatus","Could not delete spotter: "+(e&&e.message||String(e)),"error");}
 }
 async function loadAssets(){
  const root=$("savedAssets");
@@ -218,17 +281,19 @@ async function loadAssets(){
    const meta=document.createElement("small");
    const date=item.created_at?new Date(item.created_at).toLocaleDateString():"";
    meta.textContent=(item.status||"draft").toUpperCase()+" · "+(item.source_title||"Source not recorded")+(item.source_page?" · Page "+item.source_page:"")+(date?" · "+date:"");
-   const view=document.createElement("button");view.type="button";view.className="btn secondary";view.style.marginTop="8px";view.textContent="View saved image";
+   const actions=document.createElement("div");actions.className="row";actions.style.marginTop="9px";
+   const view=document.createElement("button");view.type="button";view.className="btn secondary";view.textContent="View image";
    view.addEventListener("click",async()=>{
     view.disabled=true;view.textContent="Opening…";
-    try{
-     const {data:signed,error:signedError}=await db.storage.from(bucket).createSignedUrl(item.image_path,300);
-     if(signedError)throw signedError;
-     window.open(signed.signedUrl,"_blank","noopener");
-    }catch(e){status("sourceStatus","Could not open saved image: "+(e&&e.message||String(e)),"error");}
-    finally{view.disabled=false;view.textContent="View saved image";}
+    try{const {data:signed,error:signedError}=await db.storage.from(bucket).createSignedUrl(item.image_path,300);if(signedError)throw signedError;window.open(signed.signedUrl,"_blank","noopener");}
+    catch(e){status("sourceStatus","Could not open saved image: "+(e&&e.message||String(e)),"error");}
+    finally{view.disabled=false;view.textContent="View image";}
    });
-   card.append(title,meta,view);root.appendChild(card);
+   const edit=document.createElement("button");edit.type="button";edit.className="btn";edit.textContent="Edit";
+   edit.addEventListener("click",()=>editAsset(item.id));
+   const del=document.createElement("button");del.type="button";del.className="btn secondary";del.textContent="Delete";del.style.color="#9c3028";
+   del.addEventListener("click",()=>deleteAsset(item));
+   actions.append(view,edit,del);card.append(title,meta,actions);root.appendChild(card);
   });
  }catch(e){
   console.error("Could not load saved spotter images:",e);
