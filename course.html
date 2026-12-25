@@ -530,6 +530,15 @@ button {
 /* ANATOMY SPOTTER PLAYER */
 .spotter-image-pin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#101f31;color:#fff;border:2px solid #c5a166;font-size:13px;font-weight:800;box-shadow:0 2px 8px #0005}
 .spotter-answer-input:focus{outline:2px solid #c5a166;outline-offset:2px}
+
+/* Spotter player: fixed-reference image, side-by-side answers and persistent exam clock. */
+.spotter-exam-clock{position:sticky;top:76px;z-index:45;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 15px;margin:10px 0 14px;background:#101f31;color:#fff;border:1px solid #c5a166;border-radius:9px;box-shadow:0 5px 18px #101f3126}
+.spotter-exam-clock strong{font-size:19px;font-variant-numeric:tabular-nums;color:#f3d9aa}
+.spotter-exam-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);gap:18px;align-items:start}
+.spotter-reference-column{position:sticky;top:142px;align-self:start;max-height:calc(100vh - 155px);overflow:auto}
+.spotter-answer-column{min-width:0}.spotter-answer-column .spotter-answer-input{max-width:none!important}
+@media(max-width:760px){.spotter-exam-clock{top:66px;padding:10px 12px}.spotter-exam-layout{grid-template-columns:1fr;gap:10px}.spotter-reference-column{top:122px;max-height:36vh;overflow:auto;background:var(--background);padding:4px;z-index:3}.spotter-reference-column .spotter-image-stage img{max-height:32vh;object-fit:contain}.spotter-answer-column{position:relative;z-index:1}}
+
 /* MATERIALS */
 
 .material-section {
@@ -2262,9 +2271,12 @@ async function openAnatomySpotter(panel, item, mode = "practice") {
     modeLabel.style.cssText = "font-weight:700;margin-bottom:8px";
     modeLabel.textContent = mode === "exam" ? "Examination mode · Timer running" : "Practice mode · No time limit";
     const timer = document.createElement("p");
-    timer.style.cssText = "font-size:18px;font-weight:800;color:var(--navy);margin-bottom:12px";
+    timer.style.cssText = "font-size:19px;font-weight:800;color:#f3d9aa;font-variant-numeric:tabular-nums";
     timer.textContent = mode === "exam" ? "Preparing timer…" : "Take your time and practise.";
-    panel.append(modeLabel, timer);
+    const clock = document.createElement("div"); clock.className = mode === "exam" ? "spotter-exam-clock" : "spotter-practice-clock";
+    const clockLabel = document.createElement("span"); clockLabel.textContent = mode === "exam" ? "TIME REMAINING" : "PRACTICE · UNTIMED";
+    clock.append(clockLabel,timer);
+    panel.append(modeLabel, clock);
     let attempt;
     try {
         const started = await callAnatomySpotter("start", {asset_id:item.id,mode});
@@ -2285,7 +2297,11 @@ async function openAnatomySpotter(panel, item, mode = "practice") {
         pin.style.left = Number(marker.x) * 100 + "%"; pin.style.top = Number(marker.y) * 100 + "%";
         pin.textContent = String(marker.number); imageWrap.appendChild(pin);
     });
-    panel.appendChild(imageWrap);
+    const layout = document.createElement("div"); layout.className = "spotter-exam-layout";
+    const referenceColumn = document.createElement("div"); referenceColumn.className = "spotter-reference-column"; referenceColumn.appendChild(imageWrap);
+    const answerColumn = document.createElement("div"); answerColumn.className = "spotter-answer-column";
+    const answerHeading = document.createElement("h3"); answerHeading.textContent = "Your answers"; answerHeading.style.cssText = "color:var(--navy);margin:0 0 12px"; answerColumn.appendChild(answerHeading);
+    layout.append(referenceColumn,answerColumn); panel.appendChild(layout);
     const form = document.createElement("div"); form.className = "material-list";
     const inputs = [];
     (Array.isArray(item.labels) ? item.labels : []).forEach(label => {
@@ -2306,10 +2322,10 @@ async function openAnatomySpotter(panel, item, mode = "practice") {
         }
         row.append(labelText,control); form.appendChild(row);
     });
-    panel.appendChild(form);
+    answerColumn.appendChild(form);
     const submit = document.createElement("button"); submit.type = "button"; submit.className = "material-button"; submit.textContent = "Submit answers"; submit.style.marginTop = "16px";
     const status = document.createElement("p"); status.className = "material-meta"; status.style.marginTop = "12px";
-    panel.append(submit,status);
+    answerColumn.append(submit,status);
     let finished = false, countdown = null;
     const finish = async (automatic = false) => {
         if (finished) return;
