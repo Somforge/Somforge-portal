@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102a43">
+<title>SomForge | 3D Anatomy Explorer</title>
+<style>
+:root{--navy:#102a43;--teal:#00a99a;--ink:#243746;--muted:#617180;--line:#dce5e9;--paper:#f3f6f7;--white:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:22px max(18px,calc((100% - 1120px)/2))}
+.brand{font-size:12px;letter-spacing:2px;color:#8ce4da;font-weight:700}
+h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:8px 0}
+header p{max-width:760px;margin:0;color:#dce8ef}
+main{max-width:1160px;margin:22px auto;padding:0 16px 40px}
+.intro{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.intro p{margin:0;color:var(--muted);max-width:720px}
+.actions{display:flex;gap:9px;flex-wrap:wrap}
+a.btn{display:inline-flex;align-items:center;justify-content:center;padding:11px 15px;border-radius:9px;text-decoration:none;font-weight:700;background:var(--teal);color:#062f32}
+a.btn.secondary{background:#fff;border:1px solid var(--line);color:var(--navy)}
+.viewer{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 5px 22px #102a4310}
+.viewer-top{padding:12px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.viewer-top strong{color:var(--navy)}
+.viewer-top span{font-size:12px;color:var(--muted)}
+iframe{display:block;width:100%;height:min(76vh,780px);min-height:560px;border:0;background:#fff}
+.notice{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:15px}
+.notice h2{font-size:17px;margin:0 0 6px;color:var(--navy)}
+.notice p{margin:5px 0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.tip{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px}
+.tip b{display:block;color:var(--navy);margin-bottom:4px}
+.tip small{color:var(--muted);font-size:13px}
+footer{max-width:1160px;margin:auto;padding:0 16px 28px;color:var(--muted);font-size:12px}
+@media(max-width:700px){main{margin-top:14px}.grid{grid-template-columns:1fr}.intro{align-items:flex-start}iframe{height:72vh;min-height:520px}.viewer-top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">SOMFORGE • VISUAL LEARNING</div>
+  <h1>3D Anatomy Explorer</h1>
+  <p>Explore the human body in three dimensions. Rotate the model, reveal anatomical systems, isolate structures and test your identification skills.</p>
+</header>
+<main>
+  <section class="intro">
+    <p>This is an initial pilot using an existing open anatomy viewer. It is separate from the live course pages while we assess mobile performance, model coverage and licensing.</p>
+    <div class="actions">
+      <a class="btn" href="https://cognitionlabsnuc.github.io/open-anatomy-atlas/" target="_blank" rel="noopener">Open full-screen explorer ↗</a>
+      <a class="btn secondary" href="https://github.com/CognitionLabSNUC/open-anatomy-atlas" target="_blank" rel="noopener">Project details</a>
+    </div>
+  </section>
+  <section class="viewer">
+    <div class="viewer-top">
+      <strong>Interactive anatomical atlas</strong>
+      <span>If the embedded viewer does not load, use “Open full-screen explorer”.</span>
+    </div>
+    <iframe src="https://cognitionlabsnuc.github.io/open-anatomy-atlas/" title="Open Anatomy Atlas interactive 3D viewer" loading="lazy" allow="fullscreen; clipboard-read; clipboard-write"></iframe>
+  </section>
+  <section class="notice">
+    <h2>Getting started</h2>
+    <p>Drag to rotate, scroll or pinch to zoom, and select a structure to identify it. Use <b>Layers</b> to show or hide bones, muscles, vessels, nerves and organs. Use <b>Structures</b> to search by name, and <b>Sections</b> to explore axial, coronal and sagittal cuts.</p>
+    <p>The online atlas may initially show a simple demo model. Use its <b>Get the full anatomical atlas</b> / <b>Atlas data</b> controls to load an atlas dataset. This is a one-time download in that viewer's browser storage, subject to device storage and browser support.</p>
+  </section>
+  <section class="grid" aria-label="Learning tips">
+    <div class="tip"><b>1. Start with one region</b><small>Choose a region such as the upper limb before turning on every anatomical layer.</small></div>
+    <div class="tip"><b>2. Isolate and identify</b><small>Hide surrounding structures, identify the selected structure, then restore its relations.</small></div>
+    <div class="tip"><b>3. Test your recall</b><small>Use the built-in “Find it” and “Name it” quiz after exploring a region.</small></div>
+  </section>
+  <section class="notice">
+    <h2>Important notes for this pilot</h2>
+    <p>This viewer is an educational atlas, not a clinical reference. Its current documentation describes an adult male model and notes that it has no muscle or joint animations. Some high-resolution datasets may be demanding on older phones and computers.</p>
+    <p>Model data has separate licences and attribution requirements. Before SomForge redistributes, modifies or bundles any model data, we must check the licence for that specific dataset. The atlas documentation identifies BodyParts3D as CC BY 4.0 and the standard Z-Anatomy dataset as CC BY-NC-SA 4.0, with a separate commercial-safe build.</p>
+  </section>
+</main>
+<footer>SomForge • 3D Anatomy Explorer pilot. Viewer and anatomical data are provided by their respective project authors; see the project documentation and dataset notices for attribution and licence details.</footer>
+</body>
+</html>
