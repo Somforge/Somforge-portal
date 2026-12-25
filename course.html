@@ -2643,16 +2643,40 @@ async function renderMaterials(category, panel) {
                         const sectionHeading = document.createElement("h4");
                         sectionHeading.textContent = section.heading || "";
                         sectionNode.appendChild(sectionHeading);
+                        const appendGuidanceText = (node, value) => {
+                            const text = String(value || "");
+                            const urlPattern = /https?:\/\/[^\s]+/g;
+                            let lastIndex = 0;
+                            let match;
+                            while ((match = urlPattern.exec(text)) !== null) {
+                                node.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+                                let url = match[0];
+                                let trailing = "";
+                                while (/[),.;!?]$/.test(url)) {
+                                    trailing = url.slice(-1) + trailing;
+                                    url = url.slice(0, -1);
+                                }
+                                const link = document.createElement("a");
+                                link.href = url;
+                                link.target = "_blank";
+                                link.rel = "noopener noreferrer";
+                                link.textContent = url;
+                                node.appendChild(link);
+                                if (trailing) node.appendChild(document.createTextNode(trailing));
+                                lastIndex = match.index + match[0].length;
+                            }
+                            node.appendChild(document.createTextNode(text.slice(lastIndex)));
+                        };
                         (Array.isArray(section.paragraphs) ? section.paragraphs : []).forEach(paragraphText => {
                             const paragraph = document.createElement("p");
-                            paragraph.textContent = paragraphText;
+                            appendGuidanceText(paragraph, paragraphText);
                             sectionNode.appendChild(paragraph);
                         });
                         if (Array.isArray(section.bullets) && section.bullets.length) {
                             const bulletList = document.createElement("ul");
                             section.bullets.forEach(item => {
                                 const bullet = document.createElement("li");
-                                bullet.textContent = item;
+                                appendGuidanceText(bullet, item);
                                 bulletList.appendChild(bullet);
                             });
                             sectionNode.appendChild(bulletList);
