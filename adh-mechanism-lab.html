@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SomForge | ADH Mechanism Lab</title>
+<style>
+:root{--navy:#102a43;--teal:#00a99a;--ink:#243746;--muted:#607080;--line:#dce5e9;--paper:#f5f8f9;--white:#fff;--gold:#b88736;--good:#18794e;--bad:#a33a32}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Arial,sans-serif}
+header{background:var(--navy);color:white;padding:25px max(20px,calc((100% - 980px)/2))}
+header .brand{font-size:12px;letter-spacing:2px;color:#8ce4da;font-weight:700}
+header h1{margin:8px 0 4px;font-size:clamp(25px,5vw,36px);line-height:1.15}
+header p{margin:0;color:#d9e5ed;max-width:680px}
+main{max-width:980px;margin:24px auto;padding:0 16px 50px}
+.tabs{display:flex;gap:8px;overflow:auto;padding:4px 0 14px}
+.tab{border:1px solid var(--line);background:white;color:var(--navy);padding:10px 14px;border-radius:8px;font-weight:700;white-space:nowrap;cursor:pointer}
+.tab[aria-selected=true]{background:var(--navy);color:white;border-color:var(--navy)}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;padding:clamp(16px,3vw,26px);box-shadow:0 4px 16px #102a430a}
+h2{color:var(--navy);margin:0 0 8px;font-size:23px}h3{color:var(--navy);margin:18px 0 8px;font-size:18px}
+.lead{color:var(--muted);margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.node{border:1px solid var(--line);border-radius:9px;padding:14px;background:#fbfdfd;min-width:0}
+.node strong{display:block;color:var(--navy);margin-bottom:4px}
+.pill{display:inline-block;background:#e8f7f5;color:#12665e;padding:3px 8px;border-radius:20px;font-size:12px;font-weight:700}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+button,select{font:inherit}
+.action{border:0;border-radius:8px;padding:11px 15px;background:var(--navy);color:white;font-weight:700;cursor:pointer}
+.action.secondary{background:#e9f2f3;color:var(--navy);border:1px solid #cbdde0}
+.action:disabled{opacity:.45;cursor:not-allowed}
+select{width:100%;padding:11px;border:1px solid #bdcbd2;border-radius:8px;background:white;color:var(--ink)}
+.feedback{padding:12px 14px;border-radius:8px;margin-top:12px;background:#f0f6f7;border-left:4px solid var(--teal)}
+.feedback.good{background:#edf8f1;border-color:var(--good)}.feedback.bad{background:#fff2f0;border-color:var(--bad)}
+.step{display:none}.step.active{display:block}
+.track{height:7px;background:#e8eef0;border-radius:10px;overflow:hidden;margin:15px 0}.track span{display:block;height:100%;background:var(--teal);width:0;transition:width .2s}
+.question{padding:16px 0;border-top:1px solid var(--line)}.question:first-child{border-top:0}
+.option{display:flex;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;margin:7px 0;cursor:pointer}
+.option input{margin-top:5px;accent-color:var(--teal)}
+.small{font-size:13px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.panel{padding:16px}header{padding:22px 18px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">SOMFORGE | SCHOOL OF MEDICINE</div>
+ <h1>ADH Mechanism Lab</h1>
+ <p>MBS 310 Physiology · Follow how the body detects a water-balance change, releases ADH and alters urine concentration.</p>
+</header>
+<main>
+ <nav class="tabs" aria-label="Learning sections">
+  <button class="tab" aria-selected="true" data-tab="control">1. ADH control</button>
+  <button class="tab" aria-selected="false" data-tab="kidney">2. Kidney mechanism</button>
+  <button class="tab" aria-selected="false" data-tab="disorders">3. DI and SIADH</button>
+  <button class="tab" aria-selected="false" data-tab="check">4. Check understanding</button>
+ </nav>
+ <section class="panel page" id="control">
+  <h2>How is ADH release controlled?</h2>
+  <p class="lead">ADH (vasopressin) helps the body conserve water. Explore the two major signals that increase its release.</p>
+  <div class="grid">
+   <div class="node"><span class="pill">Osmotic stimulus</span><strong>Plasma osmolality rises</strong>Blood becomes more concentrated, commonly because water has been lost. Hypothalamic osmoreceptors detect the change.</div>
+   <div class="node"><span class="pill">Non-osmotic stimulus</span><strong>Blood volume or pressure falls</strong>Pressure and stretch receptors signal that the circulation is underfilled, increasing ADH release.</div>
+  </div>
+  <h3>Predict the response</h3>
+  <label for="stimulus">Choose the change:</label>
+  <select id="stimulus"><option value="">Select a situation</option><option value="osm">Plasma becomes more concentrated after water loss.</option><option value="volume">Effective circulating volume falls.</option><option value="dilute">Plasma becomes too dilute.</option></select>
+  <div class="controls"><button class="action" id="predict">Show physiological response</button></div>
+  <div id="controlFeedback" aria-live="polite"></div>
+  <div class="feedback">Other influences noted in the lecture include nausea, pain and stress, which can increase ADH release.</div>
+ </section>
+ <section class="panel page" id="kidney" hidden>
+  <h2>How does ADH conserve water in the kidney?</h2>
+  <p class="lead">The key site is the late distal tubule and collecting ducts. Select each stage to follow the V2 receptor pathway.</p>
+  <div class="track"><span id="pathProgress"></span></div>
+  <div id="pathStep" class="node" aria-live="polite"></div>
+  <div class="controls"><button class="action secondary" id="backStep" disabled>Previous</button><button class="action" id="nextStep">Next step</button></div>
+  <h3>Receptor distinction</h3>
+  <div class="grid">
+   <div class="node"><strong>V2 receptors</strong>Kidney principal cells: increase cAMP/PKA signalling and aquaporin-2 insertion, increasing water reabsorption.</div>
+   <div class="node"><strong>V1a receptors</strong>Vascular smooth muscle: increase intracellular calcium, causing contraction and vasoconstriction.</div>
+   <div class="node"><strong>V1b / V3 receptors</strong>Anterior pituitary corticotrophs: support ACTH release, especially during stress.</div>
+   <div class="node"><strong>Final renal effect</strong>Less water is lost in urine; urine volume falls and urine becomes more concentrated.</div>
+  </div>
+ </section>
+ <section class="panel page" id="disorders" hidden>
+  <h2>When ADH activity is abnormal</h2>
+  <p class="lead">Compare the two water-balance disorders covered in this lecture.</p>
+  <div class="grid">
+   <div class="node"><span class="pill">Diabetes insipidus</span><strong>Too little ADH effect</strong>Collecting ducts do not reabsorb enough water. The patient passes large volumes of dilute urine and becomes very thirsty.</div>
+   <div class="node"><span class="pill">SIADH</span><strong>Too much ADH effect</strong>Excess water is reabsorbed. The extra water dilutes plasma sodium, causing dilutional hyponatremia.</div>
+  </div>
+  <h3>Distinguish the types of DI</h3>
+  <div class="grid">
+   <div class="node"><strong>Central DI</strong>Insufficient ADH production or release. The kidney can usually respond to desmopressin, so urine becomes more concentrated.</div>
+   <div class="node"><strong>Nephrogenic DI</strong>The kidney does not respond properly to ADH. The response to desmopressin is absent or much smaller.</div>
+  </div>
+  <h3>Apply the mechanism</h3>
+  <label for="disorderCase">A patient has persistent thirst and large volumes of dilute urine. Which mechanism best explains this?</label>
+  <select id="disorderCase"><option value="">Choose an explanation</option><option value="central">Insufficient ADH production or release</option><option value="siadh">Excess ADH activity and water retention</option><option value="wrong">Increased aquaporin-2 insertion in collecting ducts</option></select>
+  <div class="controls"><button class="action" id="checkDisorder">Check answer</button></div>
+  <div id="disorderFeedback" aria-live="polite"></div>
+  <p class="small">Formal water-deprivation testing requires supervision because it can be dangerous. This page is for learning physiology, not self-diagnosis or treatment.</p>
+ </section>
+ <section class="panel page" id="check" hidden>
+  <h2>Check your understanding</h2>
+  <p class="lead">Answer these short questions, then check your responses and explanations.</p>
+  <form id="knowledgeForm">
+   <div class="question"><strong>1. Where are ADH and oxytocin synthesised?</strong>
+    <label class="option"><input type="radio" name="q1" value="a"> In the posterior pituitary</label>
+    <label class="option"><input type="radio" name="q1" value="b"> In hypothalamic magnocellular neurons</label>
+    <label class="option"><input type="radio" name="q1" value="c"> In the kidney collecting ducts</label>
+   </div>
+   <div class="question"><strong>2. Which intracellular pathway follows activation of the V2 receptor?</strong>
+    <label class="option"><input type="radio" name="q2" value="a"> cAMP and protein kinase A</label>
+    <label class="option"><input type="radio" name="q2" value="b"> Reduced cAMP and removal of aquaporin-2</label>
+    <label class="option"><input type="radio" name="q2" value="c"> Direct activation of nuclear steroid receptors</label>
+   </div>
+   <div class="question"><strong>3. Why does SIADH lower plasma sodium concentration?</strong>
+    <label class="option"><input type="radio" name="q3" value="a"> The body loses sodium as the primary event</label>
+    <label class="option"><input type="radio" name="q3" value="b"> Retained water dilutes the sodium in plasma</label>
+    <label class="option"><input type="radio" name="q3" value="c"> ADH blocks thirst and causes dehydration</label>
+   </div>
+   <div class="question"><strong>4. A patient with central DI receives desmopressin. What is expected?</strong>
+    <label class="option"><input type="radio" name="q4" value="a"> Urine becomes more concentrated</label>
+    <label class="option"><input type="radio" name="q4" value="b"> Urine remains maximally dilute because the kidney is resistant</label>
+    <label class="option"><input type="radio" name="q4" value="c"> Aquaporin-2 channels are permanently destroyed</label>
+   </div>
+   <div class="controls"><button class="action" type="submit">Mark my answers</button><button class="action secondary" type="reset" id="resetQuiz">Try again</button></div>
+  </form>
+  <div id="quizResult" aria-live="polite"></div>
+ </section>
+ <footer>SomForge · MBS 310 Physiology · Learning activity based on the Endocrine System Part 2 study notes.</footer>
+</main>
+<script>
+const tabs=[...document.querySelectorAll(".tab")],pages=[...document.querySelectorAll(".page")];
+tabs.forEach(btn=>btn.addEventListener("click",()=>{tabs.forEach(t=>t.setAttribute("aria-selected",String(t===btn)));pages.forEach(p=>p.hidden=p.id!==btn.dataset.tab)}));
+const stimulus=document.getElementById("stimulus"),controlFeedback=document.getElementById("controlFeedback");
+document.getElementById("predict").addEventListener("click",()=>{
+ const messages={osm:"ADH release increases. Osmoreceptors detect the concentrated plasma and stimulate water conservation by the kidneys.",volume:"ADH release increases through a non-osmotic pathway. The body responds to reduced effective circulating volume by conserving water.",dilute:"ADH secretion is reduced. The collecting ducts reabsorb less water, allowing more water to leave in urine."};
+ controlFeedback.className="feedback "+(stimulus.value?"good":"bad");controlFeedback.textContent=messages[stimulus.value]||"Select a situation first.";
+});
+const steps=[
+ ["1. ADH reaches the kidney","ADH travels in the blood and binds to V2 receptors on the blood-facing (basolateral) membrane of collecting-duct principal cells."],
+ ["2. The receptor activates signalling","V2 receptor activation increases cyclic AMP (cAMP), which activates protein kinase A (PKA)."],
+ ["3. Aquaporin-2 is inserted","The signalling pathway moves aquaporin-2 water channels into the urine-facing (apical) membrane."],
+ ["4. Water enters the cell","Water moves from tubular fluid into the principal cell through aquaporin-2."],
+ ["5. Water returns to blood","Water leaves through aquaporin-3 and aquaporin-4 channels on the basolateral membrane and returns to the circulation. Urine volume falls and urine becomes more concentrated."]
+];
+let stepIndex=0;const pathStep=document.getElementById("pathStep"),progress=document.getElementById("pathProgress"),back=document.getElementById("backStep"),next=document.getElementById("nextStep");
+function drawStep(){pathStep.innerHTML="<strong>"+steps[stepIndex][0]+"</strong><p>"+steps[stepIndex][1]+"</p><span class='pill'>Step "+(stepIndex+1)+" of "+steps.length+"</span>";progress.style.width=((stepIndex+1)/steps.length*100)+"%";back.disabled=stepIndex===0;next.textContent=stepIndex===steps.length-1?"Restart pathway":"Next step";}
+back.addEventListener("click",()=>{if(stepIndex>0){stepIndex--;drawStep()}});
+next.addEventListener("click",()=>{stepIndex=stepIndex===steps.length-1?0:stepIndex+1;drawStep()});drawStep();
+const disorder=document.getElementById("disorderCase"),disorderFeedback=document.getElementById("disorderFeedback");
+document.getElementById("checkDisorder").addEventListener("click",()=>{const ok=disorder.value==="central";disorderFeedback.className="feedback "+(ok?"good":"bad");disorderFeedback.textContent=!disorder.value?"Choose an explanation first.":ok?"Correct. Central DI results from insufficient ADH production or release, so the collecting ducts do not receive the normal water-conserving signal.":"Not quite. Large volumes of dilute urine indicate inadequate ADH effect, as in central or nephrogenic diabetes insipidus. SIADH causes water retention.";});
+const key={q1:"b",q2:"a",q3:"b",q4:"a"};
+const explanations={q1:"The hypothalamus makes ADH and oxytocin. The posterior pituitary stores and releases them.",q2:"V2 receptor activation increases cAMP and activates PKA, leading to aquaporin-2 insertion.",q3:"ADH retains water. The additional water dilutes plasma sodium; SIADH is mainly a water-retention problem.",q4:"In central DI, the kidney can usually respond to desmopressin, increasing water reabsorption and urine concentration."};
+document.getElementById("knowledgeForm").addEventListener("submit",e=>{e.preventDefault();let score=0,review="";for(const [q,a] of Object.entries(key)){const chosen=document.querySelector('input[name="'+q+'"]:checked');const ok=chosen&&chosen.value===a;if(ok)score++;review+="<div class='question'><strong>"+q.toUpperCase()+": "+(ok?"Correct":"Review this one")+"</strong><p>"+explanations[q]+"</p></div>"}const box=document.getElementById("quizResult");box.className="feedback";box.innerHTML="<strong>Score: "+score+" / 4 ("+(score*25)+"%)</strong>"+review;});
+document.getElementById("resetQuiz").addEventListener("click",()=>{document.getElementById("quizResult").innerHTML="";document.getElementById("quizResult").className="";});
+</script>
+</body>
+</html>
