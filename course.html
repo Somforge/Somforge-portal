@@ -531,13 +531,33 @@ button {
 .spotter-image-pin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#101f31;color:#fff;border:2px solid #c5a166;font-size:13px;font-weight:800;box-shadow:0 2px 8px #0005}
 .spotter-answer-input:focus{outline:2px solid #c5a166;outline-offset:2px}
 
-/* Spotter player: fixed-reference image, side-by-side answers and persistent exam clock. */
+/* Spotter player: large persistent reference on phones; parallel workspace on larger screens. */
 .spotter-exam-clock{position:sticky;top:76px;z-index:45;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 15px;margin:10px 0 14px;background:#101f31;color:#fff;border:1px solid #c5a166;border-radius:9px;box-shadow:0 5px 18px #101f3126}
 .spotter-exam-clock strong{font-size:19px;font-variant-numeric:tabular-nums;color:#f3d9aa}
 .spotter-exam-layout{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.95fr);gap:18px;align-items:start}
 .spotter-reference-column{position:sticky;top:142px;align-self:start;max-height:calc(100vh - 155px);overflow:auto}
 .spotter-answer-column{min-width:0}.spotter-answer-column .spotter-answer-input{max-width:none!important}
-@media(max-width:760px){.spotter-exam-clock{top:66px;padding:10px 12px}.spotter-exam-layout{grid-template-columns:1fr;gap:10px}.spotter-reference-column{top:122px;max-height:36vh;overflow:auto;background:var(--background);padding:4px;z-index:3}.spotter-reference-column .spotter-image-stage img{max-height:32vh;object-fit:contain}.spotter-answer-column{position:relative;z-index:1}}
+.spotter-image-zoom{display:none}
+.spotter-image-modal{position:fixed;inset:0;z-index:1000;background:rgba(8,18,30,.96);display:flex;align-items:center;justify-content:center;padding:18px}
+.spotter-image-modal[hidden]{display:none}
+.spotter-image-modal img{max-width:100%;max-height:calc(100dvh - 90px);object-fit:contain}
+.spotter-image-modal-close{position:absolute;top:14px;right:14px;min-width:44px;min-height:44px;border:1px solid #c5a166;border-radius:8px;background:#101f31;color:#fff;font-size:22px}
+@media(max-width:760px){
+ .spotter-exam-clock{top:134px;padding:9px 12px;margin:8px 0 10px}
+ .spotter-exam-clock strong{font-size:18px}
+ .spotter-exam-layout{display:block}
+ .spotter-reference-column{position:fixed;top:184px;left:14px;right:14px;z-index:60;max-height:34dvh;overflow:hidden;padding:5px;background:var(--surface);border:1px solid var(--gold);border-radius:10px;box-shadow:0 8px 24px #101f3130}
+ .spotter-reference-column .spotter-image-stage{max-width:none!important;margin:0!important;max-height:calc(34dvh - 10px);display:flex;align-items:center;justify-content:center}
+ .spotter-reference-column .spotter-image-stage img{width:100%;height:auto;max-height:calc(34dvh - 10px);object-fit:contain}
+ .spotter-image-zoom{display:block;position:absolute;right:9px;bottom:9px;z-index:2;border:1px solid #c5a166;border-radius:6px;background:#101f31eF;color:#fff;padding:8px 11px;font-size:12px;font-weight:800;min-height:38px}
+ .spotter-answer-column{padding-top:calc(34dvh + 72px);position:relative;z-index:1}
+ .spotter-answer-column .material-card{padding:14px 12px;gap:10px}
+ .spotter-answer-column .spotter-answer-input{min-height:46px;font-size:16px}
+ .spotter-answer-column input[type=radio]{width:20px;height:20px;flex:0 0 20px}
+ .spotter-answer-column label{min-height:42px}
+ .spotter-answer-column .material-button{min-height:44px;padding:12px 18px}
+}
+@media(min-width:761px){.spotter-image-stage img{max-height:calc(100vh - 190px);object-fit:contain}}
 
 /* MATERIALS */
 
@@ -2270,11 +2290,10 @@ async function openAnatomySpotter(panel, item, mode = "practice") {
     const modeLabel = document.createElement("p");
     modeLabel.style.cssText = "font-weight:700;margin-bottom:8px";
     modeLabel.textContent = mode === "exam" ? "Examination mode · Timer running" : "Practice mode · No time limit";
-    const timer = document.createElement("p");
-    timer.style.cssText = "font-size:19px;font-weight:800;color:#f3d9aa;font-variant-numeric:tabular-nums";
-    timer.textContent = mode === "exam" ? "Preparing timer…" : "Take your time and practise.";
+    const timer = document.createElement("strong");
+    timer.textContent = mode === "exam" ? "Preparing…" : "Untimed";
     const clock = document.createElement("div"); clock.className = mode === "exam" ? "spotter-exam-clock" : "spotter-practice-clock";
-    const clockLabel = document.createElement("span"); clockLabel.textContent = mode === "exam" ? "TIME REMAINING" : "PRACTICE · UNTIMED";
+    const clockLabel = document.createElement("span"); clockLabel.textContent = mode === "exam" ? "TIME REMAINING" : "PRACTICE MODE";
     clock.append(clockLabel,timer);
     panel.append(modeLabel, clock);
     let attempt;
@@ -2299,9 +2318,21 @@ async function openAnatomySpotter(panel, item, mode = "practice") {
     });
     const layout = document.createElement("div"); layout.className = "spotter-exam-layout";
     const referenceColumn = document.createElement("div"); referenceColumn.className = "spotter-reference-column"; referenceColumn.appendChild(imageWrap);
+    const zoomButton = document.createElement("button"); zoomButton.type = "button"; zoomButton.className = "spotter-image-zoom"; zoomButton.textContent = "Enlarge image";
+    const imageModal = document.createElement("div"); imageModal.className = "spotter-image-modal"; imageModal.hidden = true;
+    imageModal.setAttribute("role","dialog"); imageModal.setAttribute("aria-modal","true"); imageModal.setAttribute("aria-label","Expanded anatomy spotter image");
+    const modalImage = document.createElement("img"); modalImage.src = item.image_url; modalImage.alt = "Enlarged anatomy spotter image";
+    const closeImage = document.createElement("button"); closeImage.type = "button"; closeImage.className = "spotter-image-modal-close"; closeImage.textContent = "×"; closeImage.setAttribute("aria-label","Close enlarged image");
+    imageModal.append(modalImage,closeImage);
+    const openImage = () => { imageModal.hidden = false; closeImage.focus(); };
+    const closeExpandedImage = () => { imageModal.hidden = true; zoomButton.focus(); };
+    zoomButton.addEventListener("click",openImage); image.addEventListener("click",openImage); image.style.cursor = "zoom-in";
+    closeImage.addEventListener("click",closeExpandedImage);
+    imageModal.addEventListener("click",event => { if(event.target===imageModal) closeExpandedImage(); });
+    referenceColumn.appendChild(zoomButton);
     const answerColumn = document.createElement("div"); answerColumn.className = "spotter-answer-column";
     const answerHeading = document.createElement("h3"); answerHeading.textContent = "Your answers"; answerHeading.style.cssText = "color:var(--navy);margin:0 0 12px"; answerColumn.appendChild(answerHeading);
-    layout.append(referenceColumn,answerColumn); panel.appendChild(layout);
+    layout.append(referenceColumn,answerColumn); panel.append(layout,imageModal);
     const form = document.createElement("div"); form.className = "material-list";
     const inputs = [];
     (Array.isArray(item.labels) ? item.labels : []).forEach(label => {
@@ -2346,7 +2377,7 @@ async function openAnatomySpotter(panel, item, mode = "practice") {
         const updateTimer = () => {
             const remaining = Math.max(0, limit - Math.floor((Date.now() - new Date(attempt.started_at).getTime()) / 1000));
             const minutes = Math.floor(remaining / 60), seconds = remaining % 60;
-            timer.textContent = "Time remaining: " + minutes + ":" + String(seconds).padStart(2,"0");
+            timer.textContent = minutes + ":" + String(seconds).padStart(2,"0");
             if (remaining <= 0) finish(true);
         };
         updateTimer(); countdown = setInterval(updateTimer,1000);
