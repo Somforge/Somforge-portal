@@ -39,7 +39,28 @@ let pdfDoc=null,currentPage=1,scale=1.35,sourceMaterial=null,sourceTitle="",sour
 const $=id=>document.getElementById(id);
 function status(id,msg,type=""){const el=$(id);el.textContent=msg;el.className="status "+type;}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-async function boot(){try{const {data:{user}}=await db.auth.getUser();if(!user){$("loading").innerHTML='You are not signed in. <a href="login.html">Sign in</a>';return;}const {data:p,error}=await db.from("profiles").select("role").eq("id",user.id).single();if(error||p?.role!=="admin"){$("loading").textContent="Access denied. Administrator access is required.";return;}$("loading").classList.add("hide");$("app").classList.remove("hide");await Promise.all([loadSources(),loadAssets()]);}catch(e){$("loading").textContent="Could not verify access: "+e.message;}}
+function withTimeout(promise,ms,label){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out. Check your internet connection and try again.")),ms))]);}
+async function boot(){
+ const panel=$("loading");panel.textContent="Checking your saved sign-in…";
+ try{
+  const {data,error:sessionError}=await withTimeout(db.auth.getSession(),12000,"Sign-in check");
+  if(sessionError)throw sessionError;
+  const user=data?.session?.user;
+  if(!user){panel.innerHTML='You are not signed in. <a href="login.html">Sign in</a>';return;}
+  panel.textContent="Checking administrator permissions…";
+  const result=await withTimeout(db.from("profiles").select("role").eq("id",user.id).single(),15000,"Administrator check");
+  if(result.error)throw result.error;
+  if(result.data?.role!=="admin"){panel.textContent="Access denied. Administrator access is required.";return;}
+  panel.classList.add("hide");$("app").classList.remove("hide");
+  await Promise.all([loadSources(),loadAssets()]);
+ }catch(e){
+  panel.innerHTML="";
+  const msg=document.createElement("p");msg.textContent="Could not verify administrator access: "+(e?.message||String(e));
+  const retry=document.createElement("button");retry.className="btn secondary";retry.textContent="Try again";retry.onclick=()=>{retry.disabled=true;boot();};
+  const login=document.createElement("a");login.href="login.html";login.textContent="Open sign-in page";login.style.marginLeft="12px";
+  panel.append(msg,retry,login);
+ }
+}
 async function loadSources(){const sel=$("sourceSelect");sel.innerHTML='<option value="">Select a PDF from the learning library</option>';const {data,error}=await db.from("learning_materials").select("id,title,year_level,term,material_type,file_url,created_at").eq("material_type","pdf").order("created_at",{ascending:false}).limit(300);if(error){status("sourceStatus","Could not load PDFs: "+error.message,"error");return;}for(const x of data||[]){const o=document.createElement("option");o.value=x.id;o.textContent=x.title+" · "+x.year_level+" · Semester "+x.term;o.dataset.path=x.file_url;sel.appendChild(o);}status("sourceStatus",(data||[]).length+" PDFs available in the SomForge library.");}
 async function openLibraryPdf(){const id=$("sourceSelect").value;if(!id){status("sourceStatus","Select a PDF first.","error");return;}const opt=$("sourceSelect").selectedOptions[0],path=opt.dataset.path;status("sourceStatus","Preparing a secure temporary link…");const {data,error}=await db.storage.from(bucket).createSignedUrl(path,900);if(error){status("sourceStatus","Could not open PDF: "+error.message,"error");return;}sourceId=id;sourceTitle=opt.textContent;await openPdf(data.signedUrl);}
 async function openPdf(input){try{status("sourceStatus","Loading PDF in this browser…");const task=pdfjsLib.getDocument(input);pdfDoc=await task.promise;currentPage=1;selection=null;renderThumbnails();await renderPage(1);status("sourceStatus","PDF opened. "+pdfDoc.numPages+" pages ready for local processing.","ok");}catch(e){status("sourceStatus","PDF could not be opened: "+e.message,"error");}}
