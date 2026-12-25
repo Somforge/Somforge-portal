@@ -144,5 +144,6 @@ async function saveAsset(publish){
 }
 $("saveDraft").onclick=()=>saveAsset(false);$("publishAsset").onclick=()=>saveAsset(true);
 $("refreshAssets").onclick=loadAssets;
-window.addEventListener("DOMContentLoaded",()=>{buildAnswerRows();syncAnswerMode();boot();},{once:true});
+window.addEventListener("DOMContentLoaded",()=>{boot();try{buildAnswerRows();}catch(e){console.error("Spotter answer editor initialization failed:",e);}try{syncAnswerMode();}catch(e){console.error("Spotter mode initialization failed:",e);}},{once:true});
+setTimeout(()=>{const panel=$("loading");if(panel&&!panel.classList.contains("hide")&&panel.textContent==="Verifying administrator access…"){panel.textContent="Spotter Studio startup did not complete. Reload the page; if this continues, open the page in Chrome and check that JavaScript is enabled.";console.error("Spotter Studio startup handler did not run.");}},8000);
 </script></body></html>
