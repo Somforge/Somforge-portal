@@ -29,6 +29,7 @@ window.__spotterPdfReady=window.__spotterLoadScript(["https://cdnjs.cloudflare.c
 <div class="field"><label>Image labelling method</label><select id="answerMode"><option value="numbered_image" selected>Image already has numbered labels</option><option value="manual_markers">Add my own pins (optional)</option></select></div>
 <div class="viewer" style="min-height:180px"><div id="imageStage" class="image-stage"><img id="cropImage" alt="Extracted anatomy crop"><div id="pins"></div></div></div><div id="pinTools" class="hide"><div class="row" style="margin:12px 0"><button class="btn gold" id="addPin">＋ Add pin</button><button class="btn secondary" id="removePins">Clear all pins</button></div><div id="markerList" class="marker-list"></div></div>
 <div id="numberedTools"><div class="field"><label>Number of labels on the image</label><input id="labelCount" type="number" min="1" max="50" value="12"></div><div class="hint">Enter the correct anatomical structure beside each number. These answers are kept private and used for marking.</div><div class="field" style="border:1px solid var(--line);border-radius:8px;padding:12px;background:#f7f5ef"><label>Bulk paste answer key</label><textarea id="bulkAnswers" style="min-height:150px" placeholder="Paste one answer per line, preferably numbered:&#10;1. Sacral promontory&#10;2. Ischial spine&#10;3. Acetabulum&#10;&#10;You can also paste unnumbered answers, one per line."></textarea><div class="hint">Numbered formats accepted: 1. Answer, 1) Answer, 1 - Answer or 1: Answer. Unnumbered lines are assigned in order. This fills the correct-answer fields below; you can still edit individual answers, alternatives, MCQ options and marks.</div><div class="row"><button type="button" class="btn secondary" id="applyBulkAnswers">Fill answers from pasted list</button><span class="hint" id="bulkStatus">Nothing pasted yet.</span></div></div><div id="answerRows" class="field"></div></div>
+<div class="field"><label>Anatomy course</label><select id="spotterCourse"><option value="">Loading Anatomy courses…</option></select></div>
 <div class="field"><label>Spotter title</label><input id="spotterTitle" placeholder="e.g. Pelvis – identify the numbered structures"></div>
 <div class="field"><label>Student instruction</label><textarea id="spotterPrompt" placeholder="Identify the structures labelled 1–12."></textarea></div>
 <div class="field"><label>Time allowed for this spot (seconds)</label><input id="timeLimit" type="number" min="5" max="3600" value="60"></div>
@@ -82,7 +83,7 @@ async function boot(){
   if(result.error)throw result.error;
   if(result.data && result.data.role!=="admin"){panel.textContent="Access denied. Administrator access is required.";return;}
   panel.classList.add("hide");$("app").classList.remove("hide");
-  await Promise.all([loadSources(),loadAssets()]);
+  await Promise.all([loadSources(),loadCourses(),loadAssets()]);
  }catch(e){
   panel.innerHTML="";
   const msg=document.createElement("p");msg.textContent="Could not verify administrator access: "+(e && e.message||String(e));
@@ -90,6 +91,13 @@ async function boot(){
   const login=document.createElement("a");login.href="login.html";login.textContent="Open sign-in page";login.style.marginLeft="12px";
   panel.append(msg,retry,login);
  }
+}
+async function loadCourses(){
+ const sel=$("spotterCourse");
+ sel.innerHTML='<option value="">Select the Anatomy course for this spotter</option>';
+ const {data,error}=await db.from("courses").select("id,title,year_level,semester,course_code").eq("title","Anatomy").in("course_code",["MBS 211","MBS 212","MBS 300"]).order("year_level").order("semester");
+ if(error){status("saveStatus","Could not load Anatomy courses: "+error.message,"error");return;}
+ for(const course of data||[]){const option=document.createElement("option");option.value=course.id;option.dataset.term=course.semester;option.textContent=course.year_level+" · Semester "+course.semester+" · "+course.course_code;sel.appendChild(option);}
 }
 async function loadSources(){const sel=$("sourceSelect");sel.innerHTML='<option value="">Select a PDF from the learning library</option>';const {data,error}=await db.from("learning_materials").select("id,title,year_level,term,material_type,file_url,created_at").eq("material_type","pdf").order("created_at",{ascending:false}).limit(300);if(error){status("sourceStatus","Could not load PDFs: "+error.message,"error");return;}for(const x of data||[]){const o=document.createElement("option");o.value=x.id;o.textContent=x.title+" · "+x.year_level+" · Semester "+x.term;o.dataset.path=x.file_url;sel.appendChild(o);}status("sourceStatus",(data||[]).length+" PDFs available in the SomForge library.");}
 async function openLibraryPdf(){const id=$("sourceSelect").value;if(!id){status("sourceStatus","Select a PDF first.","error");return;}const opt=$("sourceSelect").selectedOptions[0],path=opt.dataset.path;status("sourceStatus","Preparing a secure temporary link…");const {data,error}=await db.storage.from(bucket).createSignedUrl(path,900);if(error){status("sourceStatus","Could not open PDF: "+error.message,"error");return;}sourceId=id;sourceTitle=opt.textContent;await openPdf(data.signedUrl);}
@@ -170,9 +178,10 @@ async function saveAsset(publish){
  const button=publish?$("publishAsset"):$("saveDraft"),original=button.textContent;
  button.disabled=true;button.textContent=publish?"Publishing…":"Saving…";
  try{
-  const title=$("spotterTitle").value.trim(),promptText=$("spotterPrompt").value.trim(),manual=$("answerMode").value==="manual_markers";
+  const title=$("spotterTitle").value.trim(),promptText=$("spotterPrompt").value.trim(),selectedCourse=$("spotterCourse").selectedOptions[0],manual=$("answerMode").value==="manual_markers";
   const answerKey=manual?markers.map((m,i)=>({number:i+1,type:"written",answer:m.label,accepted_answers:[],options:[],marks:1})):Array.from($("answerRows").querySelectorAll(".answer-config")).map((w,i)=>{const type=w.querySelector(".answer-type").value;const accepted=w.querySelector(".accepted-answers");const options=w.querySelector(".mcq-options");const marks=w.querySelector(".label-marks");return {number:i+1,type,answer:w.querySelector(".correct-answer").value.trim(),accepted_answers:type==="written"&&accepted?accepted.value.split(";").map(x=>x.trim()).filter(Boolean):[],options:type==="mcq"&&options?options.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean):[],marks:Math.max(.5,Number(marks&&marks.value)||1)};});
   const timeLimit=Math.max(5,Math.min(3600,Number($("timeLimit").value)||60));
+  if(!selectedCourse||!selectedCourse.value)throw new Error("Select the Anatomy course this spotter belongs to.");
   if(!cropBlob)throw new Error("Extract an image first.");
   if(!title||!promptText||!answerKey.length||answerKey.some(x=>!x.answer||(x.type==="mcq"&&(x.options.length<2||!x.options.some(o=>o.toLowerCase()===x.answer.toLowerCase())))))throw new Error(manual?"Add at least one labelled pin and complete the question.":"Complete every correct answer. For multiple choice, enter at least two options on separate lines and make sure one matches the correct answer.");
   status("saveStatus","Checking administrator session…");
@@ -183,7 +192,7 @@ async function saveAsset(publish){
   const {error:upErr}=await db.storage.from(bucket).upload(path,cropBlob,{contentType:"image/jpeg",upsert:false});
   if(upErr)throw new Error("Image upload failed: "+upErr.message);
   const answer=answerKey.map(x=>x.number+". "+x.answer).join("\n");
-  const row={title,prompt:promptText,answer,explanation:$("spotterExplanation").value.trim()||null,source_material_id:sourceId,source_title:sourceTitle||"Local PDF",source_page:currentPage,image_path:path,image_width:$("cropImage").naturalWidth,image_height:$("cropImage").naturalHeight,markers:manual?markers:[],answer_key:answerKey,time_limit_seconds:timeLimit,answer_mode:manual?"manual_markers":"numbered_image",status:publish?"published":"draft",created_by:user.id};
+  const row={title,course_id:selectedCourse.value,term:Number(selectedCourse.dataset.term),prompt:promptText,answer,explanation:$("spotterExplanation").value.trim()||null,source_material_id:sourceId,source_title:sourceTitle||"Local PDF",source_page:currentPage,image_path:path,image_width:$("cropImage").naturalWidth,image_height:$("cropImage").naturalHeight,markers:manual?markers:[],answer_key:answerKey,time_limit_seconds:timeLimit,answer_mode:manual?"manual_markers":"numbered_image",status:publish?"published":"draft",created_by:user.id};
   status("saveStatus","Saving the spotter and answer key…");
   const {data,error}=await db.from("anatomy_spotter_assets").insert(row).select("id").single();
   if(error){await db.storage.from(bucket).remove([path]);throw new Error("Image uploaded, but the spotter record could not be saved: "+error.message);}
