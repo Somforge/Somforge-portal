@@ -157,6 +157,42 @@ async function saveAsset(publish){
  }catch(e){console.error("SomForge spotter save failed:",e);status("saveStatus","Could not "+(publish?"publish":"save")+" spotter: "+(e && e.message||String(e)),"error");}
  finally{button.disabled=false;button.textContent=original;}
 }
+async function loadAssets(){
+ const root=$("savedAssets");
+ if(!root)return;
+ root.innerHTML='<p class="hint">Loading saved spotter images…</p>';
+ try{
+  if(!db)throw new Error("Database connection is not ready.");
+  const {data,error}=await db.from("anatomy_spotter_assets").select("id,title,status,source_title,source_page,image_path,created_at").order("created_at",{ascending:false}).limit(100);
+  if(error)throw error;
+  if(!data||!data.length){root.innerHTML='<p class="hint">No saved spotter images yet.</p>';return;}
+  root.innerHTML="";
+  data.forEach(item=>{
+   const card=document.createElement("div");
+   card.className="lib-item";
+   const title=document.createElement("strong");title.textContent=item.title||"Untitled spotter";
+   const meta=document.createElement("small");
+   const date=item.created_at?new Date(item.created_at).toLocaleDateString():"";
+   meta.textContent=(item.status||"draft").toUpperCase()+" · "+(item.source_title||"Source not recorded")+(item.source_page?" · Page "+item.source_page:"")+(date?" · "+date:"");
+   const view=document.createElement("button");view.type="button";view.className="btn secondary";view.style.marginTop="8px";view.textContent="View saved image";
+   view.addEventListener("click",async()=>{
+    view.disabled=true;view.textContent="Opening…";
+    try{
+     const {data:signed,error:signedError}=await db.storage.from(bucket).createSignedUrl(item.image_path,300);
+     if(signedError)throw signedError;
+     window.open(signed.signedUrl,"_blank","noopener");
+    }catch(e){status("sourceStatus","Could not open saved image: "+(e&&e.message||String(e)),"error");}
+    finally{view.disabled=false;view.textContent="View saved image";}
+   });
+   card.append(title,meta,view);root.appendChild(card);
+  });
+ }catch(e){
+  console.error("Could not load saved spotter images:",e);
+  root.innerHTML="";
+  const message=document.createElement("p");message.className="hint";message.textContent="Could not load saved spotter images: "+(e&&e.message||String(e));
+  root.appendChild(message);
+ }
+}
 $("saveDraft").onclick=()=>saveAsset(false);$("publishAsset").onclick=()=>saveAsset(true);
 $("refreshAssets").onclick=loadAssets;
 try{buildAnswerRows();syncAnswerMode();}catch(e){console.error("Spotter editor initialization failed:",e);}boot();
