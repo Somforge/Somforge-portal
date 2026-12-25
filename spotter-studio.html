@@ -40,37 +40,49 @@ let db=null;
 let pdfDoc=null,currentPage=1,scale=1.35,sourceMaterial=null,sourceTitle="",sourceId=null,selection=null,dragStart=null,cropBlob=null,cropDataUrl="",markers=[],addingPin=false,renderTask=null;
 const $=id=>document.getElementById(id);
 function status(id,msg,type=""){const el=$(id);el.textContent=msg;el.className="status "+type;}
-function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function loadSupabaseLibrary(){
+ return new Promise((resolve,reject)=>{
+  if(window.supabase&&window.supabase.createClient){resolve();return;}
+  const urls=["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2","https://unpkg.com/@supabase/supabase-js@2"];
+  let index=0,lastError=null;
+  function next(){
+   if(index>=urls.length){reject(new Error("Could not load Supabase from jsDelivr or unpkg. Check your connection or content blocker."));return;}
+   const script=document.createElement("script");
+   script.src=urls[index++];script.async=true;
+   script.onload=function(){if(window.supabase&&window.supabase.createClient)resolve();else{lastError=new Error("Supabase script loaded but createClient was unavailable.");next();}};
+   script.onerror=function(){lastError=new Error("Failed to load "+script.src);script.remove();next();};
+   document.head.appendChild(script);
+  }
+  next();
+ });
+}
 function withTimeout(promise,ms,label){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label+" timed out. Check your internet connection and try again.")),ms))]);}
 async function boot(){
  const panel=$("loading");
  panel.textContent="Loading required libraries…";
  try{
   panel.textContent="Connecting to Supabase…";
-  let supabaseModule=null,lastImportError=null;
-  for(const moduleUrl of ["https://esm.sh/@supabase/supabase-js@2?bundle","https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"]){
-   try{supabaseModule=await withTimeout(import(moduleUrl),20000,"Supabase module loading");if(supabaseModule?.createClient)break;supabaseModule=null;throw new Error("The downloaded module did not expose createClient.");}
-   catch(importError){lastImportError=importError;supabaseModule=null;}
-  }
-  if(!supabaseModule?.createClient)throw new Error("Could not load the Supabase module. "+(lastImportError?.message||"Check network access to esm.sh and jsDelivr."));
-  db=supabaseModule.createClient(SUPABASE_URL,SUPABASE_KEY);
+  await loadSupabaseLibrary();
+  if(!window.supabase||!window.supabase.createClient)throw new Error("Supabase library loaded without createClient.");
+  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   if(!db)throw new Error("Supabase client could not be initialized.");
   if(!window.pdfjsLib)window.__spotterPdfReady.catch(e=>console.warn(e));
-  if(window.pdfjsLib?.GlobalWorkerOptions)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  if(window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   panel.textContent="Checking your saved sign-in…";
   const {data,error:sessionError}=await withTimeout(db.auth.getSession(),12000,"Sign-in check");
   if(sessionError)throw sessionError;
-  const user=data?.session?.user;
+  const user=data && data.session && data.session.user;
   if(!user){panel.innerHTML='You are not signed in. <a href="login.html">Sign in</a>';return;}
   panel.textContent="Checking administrator permissions…";
   const result=await withTimeout(db.from("profiles").select("role").eq("id",user.id).single(),15000,"Administrator check");
   if(result.error)throw result.error;
-  if(result.data?.role!=="admin"){panel.textContent="Access denied. Administrator access is required.";return;}
+  if(result.data && result.data.role!=="admin"){panel.textContent="Access denied. Administrator access is required.";return;}
   panel.classList.add("hide");$("app").classList.remove("hide");
   await Promise.all([loadSources(),loadAssets()]);
  }catch(e){
   panel.innerHTML="";
-  const msg=document.createElement("p");msg.textContent="Could not verify administrator access: "+(e?.message||String(e));
+  const msg=document.createElement("p");msg.textContent="Could not verify administrator access: "+(e && e.message||String(e));
   const retry=document.createElement("button");retry.className="btn secondary";retry.textContent="Try again";retry.onclick=()=>{retry.disabled=true;boot();};
   const login=document.createElement("a");login.href="login.html";login.textContent="Open sign-in page";login.style.marginLeft="12px";
   panel.append(msg,retry,login);
@@ -92,8 +104,8 @@ $("clearSelection").onclick=()=>{selection=null;$("makeCrop").disabled=true;cons
 $("zoomIn").onclick=()=>{if(pdfDoc){scale=Math.min(2.5,scale+.2);renderPage(currentPage);}};
 $("zoomOut").onclick=()=>{if(pdfDoc){scale=Math.max(.6,scale-.2);renderPage(currentPage);}};
 $("loadSource").onclick=openLibraryPdf;
-$("localPdf").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;sourceId=null;sourceTitle=f.name;await openPdf({data:await f.arrayBuffer()});};
-function buildAnswerRows(){const count=Math.max(1,Math.min(50,Number($("labelCount").value)||1));$("labelCount").value=count;const root=$("answerRows");const previous=Array.from(root.querySelectorAll(".answer-config")).map(w=>({type:w.querySelector(".answer-type")?.value,answer:w.querySelector(".correct-answer")?.value,accepted:w.querySelector(".accepted-answers")?.value,options:w.querySelector(".mcq-options")?.value,marks:w.querySelector(".label-marks")?.value}));root.innerHTML="";for(let i=1;i<=count;i++){const wrap=document.createElement("div");wrap.className="answer-config";wrap.style.cssText="border:1px solid var(--line);border-radius:7px;padding:12px;margin:8px 0;background:#fff";const heading=document.createElement("strong");heading.textContent="Label "+i;heading.style.display="block";heading.style.marginBottom="9px";const type=document.createElement("select");type.className="answer-type";type.innerHTML='<option value="written">Written answer</option><option value="mcq">Multiple choice</option>';type.value=previous[i-1]?.type||"written";type.style.cssText="width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px";const answer=document.createElement("input");answer.className="correct-answer";answer.placeholder=type.value==="mcq"?"Correct option (must match one option below)":"Correct anatomical structure";answer.value=previous[i-1]?.answer||"";answer.style.cssText="width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px";const accepted=document.createElement("input");accepted.className="accepted-answers";accepted.placeholder="Other accepted names, separated by semicolons (optional)";accepted.value=previous[i-1]?.accepted||"";accepted.style.cssText=answer.style.cssText;const options=document.createElement("textarea");options.className="mcq-options";options.placeholder="Enter one multiple-choice option per line";options.value=previous[i-1]?.options||"";options.style.cssText="width:100%;min-height:78px;padding:10px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px";const marks=document.createElement("input");marks.className="label-marks";marks.type="number";marks.min="0.5";marks.max="20";marks.step="0.5";marks.placeholder="Marks for this label (default 1)";marks.value=previous[i-1]?.marks||"1";marks.style.cssText=answer.style.cssText;const extras=document.createElement("div");extras.className="answer-extras";const redraw=()=>{const mcq=type.value==="mcq";answer.placeholder=mcq?"Correct option (must match one option below)":"Correct anatomical structure";extras.innerHTML="";if(mcq){const l=document.createElement("label");l.textContent="Options (one per line; include the correct answer above)";l.style.cssText="font-size:12px;font-weight:bold;display:block;margin-bottom:5px";extras.append(l,options);}else{const l=document.createElement("label");l.textContent="Accepted alternative names (optional; separate with semicolons)";l.style.cssText="font-size:12px;font-weight:bold;display:block;margin-bottom:5px";extras.append(l,accepted);}};type.addEventListener("change",redraw);wrap.append(heading,type,answer,extras);const markLabel=document.createElement("label");markLabel.textContent="Mark allocation";markLabel.style.cssText="font-size:12px;font-weight:bold;display:block;margin:4px 0";wrap.append(markLabel,marks);redraw();root.append(wrap);}}
+$("localPdf").onchange=async e=>{const f=e.target.files && e.target.files[0];if(!f)return;sourceId=null;sourceTitle=f.name;await openPdf({data:await f.arrayBuffer()});};
+function buildAnswerRows(){const count=Math.max(1,Math.min(50,Number($("labelCount").value)||1));$("labelCount").value=count;const root=$("answerRows");const previous=Array.from(root.querySelectorAll(".answer-config")).map(w=>({type:(w.querySelector(".answer-type") && w.querySelector(".answer-type").value),answer:(w.querySelector(".correct-answer") && w.querySelector(".correct-answer").value),accepted:(w.querySelector(".accepted-answers") && w.querySelector(".accepted-answers").value),options:(w.querySelector(".mcq-options") && w.querySelector(".mcq-options").value),marks:(w.querySelector(".label-marks") && w.querySelector(".label-marks").value)}));root.innerHTML="";for(let i=1;i<=count;i++){const wrap=document.createElement("div");wrap.className="answer-config";wrap.style.cssText="border:1px solid var(--line);border-radius:7px;padding:12px;margin:8px 0;background:#fff";const heading=document.createElement("strong");heading.textContent="Label "+i;heading.style.display="block";heading.style.marginBottom="9px";const type=document.createElement("select");type.className="answer-type";type.innerHTML='<option value="written">Written answer</option><option value="mcq">Multiple choice</option>';type.value=(previous[i-1] && previous[i-1].type)||"written";type.style.cssText="width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px";const answer=document.createElement("input");answer.className="correct-answer";answer.placeholder=type.value==="mcq"?"Correct option (must match one option below)":"Correct anatomical structure";answer.value=(previous[i-1] && previous[i-1].answer)||"";answer.style.cssText="width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px";const accepted=document.createElement("input");accepted.className="accepted-answers";accepted.placeholder="Other accepted names, separated by semicolons (optional)";accepted.value=(previous[i-1] && previous[i-1].accepted)||"";accepted.style.cssText=answer.style.cssText;const options=document.createElement("textarea");options.className="mcq-options";options.placeholder="Enter one multiple-choice option per line";options.value=(previous[i-1] && previous[i-1].options)||"";options.style.cssText="width:100%;min-height:78px;padding:10px;border:1px solid var(--line);border-radius:6px;margin-bottom:8px";const marks=document.createElement("input");marks.className="label-marks";marks.type="number";marks.min="0.5";marks.max="20";marks.step="0.5";marks.placeholder="Marks for this label (default 1)";marks.value=(previous[i-1] && previous[i-1].marks)||"1";marks.style.cssText=answer.style.cssText;const extras=document.createElement("div");extras.className="answer-extras";const redraw=()=>{const mcq=type.value==="mcq";answer.placeholder=mcq?"Correct option (must match one option below)":"Correct anatomical structure";extras.innerHTML="";if(mcq){const l=document.createElement("label");l.textContent="Options (one per line; include the correct answer above)";l.style.cssText="font-size:12px;font-weight:bold;display:block;margin-bottom:5px";extras.append(l,options);}else{const l=document.createElement("label");l.textContent="Accepted alternative names (optional; separate with semicolons)";l.style.cssText="font-size:12px;font-weight:bold;display:block;margin-bottom:5px";extras.append(l,accepted);}};type.addEventListener("change",redraw);wrap.append(heading,type,answer,extras);const markLabel=document.createElement("label");markLabel.textContent="Mark allocation";markLabel.style.cssText="font-size:12px;font-weight:bold;display:block;margin:4px 0";wrap.append(markLabel,marks);redraw();root.append(wrap);}}
 function applyBulkAnswers(){
  const raw=$("bulkAnswers").value.trim(),count=Math.max(1,Math.min(50,Number($("labelCount").value)||1));
  if(!raw){$("bulkStatus").textContent="Paste an answer list first.";return;}
@@ -109,7 +121,7 @@ function applyBulkAnswers(){
  parsed.forEach(x=>{if(x.n<1||x.n>count||seen.has(x.n)||!x.answer.trim())invalid.push(x.n);seen.add(x.n);});
  if(invalid.length){$("bulkStatus").textContent="Check label number(s): "+[...new Set(invalid)].join(", ")+". Must be unique and between 1 and "+count+".";return;}
  const rows=Array.from($("answerRows").querySelectorAll(".answer-config"));
- parsed.forEach(x=>{const input=rows[x.n-1]?.querySelector(".correct-answer");if(input)input.value=x.answer;});
+ parsed.forEach(x=>{const input=(rows[x.n-1] && rows[x.n-1].querySelector(".correct-answer"));if(input)input.value=x.answer;});
  const missing=Array.from({length:count},(_,i)=>i+1).filter(n=>!seen.has(n));
  $("bulkStatus").textContent=parsed.length+" answer(s) filled."+(missing.length?" Missing labels: "+missing.join(", ")+".":" All labels have answers.");
 }
@@ -127,7 +139,7 @@ async function saveAsset(publish){
   if(!title||!promptText||!answerKey.length||answerKey.some(x=>!x.answer||(x.type==="mcq"&&(x.options.length<2||!x.options.some(o=>o.toLowerCase()===x.answer.toLowerCase())))))throw new Error(manual?"Add at least one labelled pin and complete the question.":"Complete every correct answer. For multiple choice, enter at least two options on separate lines and make sure one matches the correct answer.");
   status("saveStatus","Checking administrator session…");
   const {data:{user},error:authError}=await db.auth.getUser();if(authError)throw authError;if(!user)throw new Error("Your session has expired. Sign in again.");
-  const makeId=()=>window.crypto?.randomUUID?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
+  const makeId=()=>window.crypto && window.crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
   const path="spotter-assets/"+user.id+"/"+Date.now()+"-"+makeId()+".jpg";
   status("saveStatus","Uploading the image to SomForge storage…");
   const {error:upErr}=await db.storage.from(bucket).upload(path,cropBlob,{contentType:"image/jpeg",upsert:false});
@@ -139,11 +151,11 @@ async function saveAsset(publish){
   if(error){await db.storage.from(bucket).remove([path]);throw new Error("Image uploaded, but the spotter record could not be saved: "+error.message);}
   status("saveStatus",(publish?"Spotter published":"Draft saved")+" successfully. Reference: "+data.id,"ok");
   await loadAssets();
- }catch(e){console.error("SomForge spotter save failed:",e);status("saveStatus","Could not "+(publish?"publish":"save")+" spotter: "+(e?.message||String(e)),"error");}
+ }catch(e){console.error("SomForge spotter save failed:",e);status("saveStatus","Could not "+(publish?"publish":"save")+" spotter: "+(e && e.message||String(e)),"error");}
  finally{button.disabled=false;button.textContent=original;}
 }
 $("saveDraft").onclick=()=>saveAsset(false);$("publishAsset").onclick=()=>saveAsset(true);
 $("refreshAssets").onclick=loadAssets;
-window.addEventListener("DOMContentLoaded",()=>{boot();try{buildAnswerRows();}catch(e){console.error("Spotter answer editor initialization failed:",e);}try{syncAnswerMode();}catch(e){console.error("Spotter mode initialization failed:",e);}},{once:true});
-setTimeout(()=>{const panel=$("loading");if(panel&&!panel.classList.contains("hide")&&panel.textContent==="Verifying administrator access…"){panel.textContent="Spotter Studio startup did not complete. Reload the page; if this continues, open the page in Chrome and check that JavaScript is enabled.";console.error("Spotter Studio startup handler did not run.");}},8000);
+try{buildAnswerRows();syncAnswerMode();}catch(e){console.error("Spotter editor initialization failed:",e);}boot();
+setTimeout(function(){const panel=$("loading");if(panel&&!panel.classList.contains("hide")&&panel.textContent==="Verifying administrator access…"){panel.textContent="Spotter Studio scripts did not start. This browser may be too old; update Chrome or open the page in a current browser.";console.error("Spotter Studio startup did not begin.");}},8000);
 </script></body></html>
