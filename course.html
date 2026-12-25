@@ -1578,7 +1578,8 @@ async function loadTermMaterials() {
 
     if (isAnatomyCourse() && studentHasActiveSubscription) {
         try {
-            currentSpotters = await callAnatomySpotter("list");
+            const spotterPayload = await callAnatomySpotter("list");
+            currentSpotters = Array.isArray(spotterPayload.spotters) ? spotterPayload.spotters : [];
         } catch (spotterError) {
             console.error("Anatomy spotter listing error:", spotterError);
             currentSpotters = [];
