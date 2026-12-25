@@ -215,45 +215,86 @@ async function saveAsset(publish){
  finally{button.disabled=false;button.textContent=original;}
 }
 async function editAsset(id){
+ const editButtons=Array.from(document.querySelectorAll("#savedAssets button")).filter(b=>b.textContent==="Edit");
+ editButtons.forEach(b=>b.disabled=true);
+ const editor=$("editorPanel");
+ editor.classList.remove("hide");
+ editor.scrollIntoView({behavior:"smooth",block:"start"});
+ status("saveStatus","Loading saved spotter…");
  try{
-  status("saveStatus","Loading spotter for editing…");
+  if(!db)throw new Error("Database connection is not ready. Refresh the page and try again.");
   const {data:item,error}=await db.from("anatomy_spotter_assets").select("*").eq("id",id).single();
-  if(error)throw error;
+  if(error)throw new Error("Could not read this spotter: "+error.message);
+  if(!item)throw new Error("This spotter could not be found.");
+  if(!item.image_path)throw new Error("This spotter has no saved image path.");
+  status("saveStatus","Loading the saved image…");
   const {data:signed,error:signedError}=await db.storage.from(bucket).createSignedUrl(item.image_path,300);
-  if(signedError)throw signedError;
-  const response=await fetch(signed.signedUrl);if(!response.ok)throw new Error("Could not download the saved image.");
-  cropBlob=await response.blob();cropDataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(cropBlob);});
-  $("cropImage").src=cropDataUrl;$("editorPanel").classList.remove("hide");
-  await new Promise(resolve=>{if($("cropImage").complete)resolve();else $("cropImage").onload=resolve;});
-  $("spotterTitle").value=item.title||"";$("spotterPrompt").value=item.prompt||"";$("spotterExplanation").value=item.explanation||"";
-  const savedDuration=Math.max(5,Math.min(3600,Number(item.time_limit_seconds)||60));$("timeLimitMinutes").value=Math.floor(savedDuration/60);$("timeLimitSeconds").value=savedDuration%60;
-  if(item.course_id){$("spotterCourse").value=item.course_id;}
-  sourceId=item.source_material_id||null;sourceTitle=item.source_title||"";
+  if(signedError||!signed?.signedUrl)throw new Error("Could not access the saved image: "+(signedError?.message||"No image URL was returned."));
+  const response=await fetch(signed.signedUrl);
+  if(!response.ok)throw new Error("The saved image could not be downloaded (HTTP "+response.status+").");
+  const blob=await response.blob();
+  if(!blob.size)throw new Error("The saved image file is empty.");
+  const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read the saved image."));reader.readAsDataURL(blob);});
+  const image=$("cropImage");
+  await new Promise((resolve,reject)=>{
+   image.onload=()=>resolve();
+   image.onerror=()=>reject(new Error("The saved image could not be displayed in the editor."));
+   image.src=dataUrl;
+   if(image.complete&&image.naturalWidth>0)resolve();
+  });
+  cropBlob=blob;cropDataUrl=dataUrl;
+  $("spotterTitle").value=item.title||"";
+  $("spotterPrompt").value=item.prompt||"";
+  $("spotterExplanation").value=item.explanation||"";
+  const savedDuration=Math.max(5,Math.min(3600,Number(item.time_limit_seconds)||60));
+  $("timeLimitMinutes").value=Math.floor(savedDuration/60);
+  $("timeLimitSeconds").value=savedDuration%60;
+  if(item.course_id)$("spotterCourse").value=item.course_id;
+  sourceId=item.source_material_id||null;
+  sourceTitle=item.source_title||"";
   currentPage=Number(item.source_page)||1;
   const manual=item.answer_mode==="manual_markers";
   $("answerMode").value=manual?"manual_markers":"numbered_image";
   markers=Array.isArray(item.markers)?item.markers.map(m=>({...m})):[];
-  syncAnswerMode();renderMarkers();
+  syncAnswerMode();
+  renderMarkers();
   const key=Array.isArray(item.answer_key)?item.answer_key:[];
   if(manual){
-   $("labelCount").value=Math.max(1,markers.length);buildAnswerRows();
+   $("labelCount").value=Math.max(1,markers.length);
+   buildAnswerRows();
   }else{
-   $("labelCount").value=Math.max(1,key.length);buildAnswerRows();
+   $("labelCount").value=Math.max(1,key.length);
+   buildAnswerRows();
    const rows=Array.from($("answerRows").querySelectorAll(".answer-config"));
    key.forEach((entry,index)=>{
     const wrap=rows[index];if(!wrap)return;
-    const type=wrap.querySelector(".answer-type");type.value=entry.type||"written";type.dispatchEvent(new Event("change"));
-    wrap.querySelector(".correct-answer").value=entry.answer||"";
-    const accepted=wrap.querySelector(".accepted-answers");if(accepted)accepted.value=(entry.accepted_answers||[]).join("; ");
-    const options=wrap.querySelector(".mcq-options");if(options)options.value=(entry.options||[]).join("\n");
-    const marks=wrap.querySelector(".label-marks");if(marks)marks.value=entry.marks||1;
+    const type=wrap.querySelector(".answer-type");
+    type.value=entry.type||"written";
+    type.dispatchEvent(new Event("change",{bubbles:true}));
+    const answer=wrap.querySelector(".correct-answer");
+    if(answer)answer.value=entry.answer||"";
+    const accepted=wrap.querySelector(".accepted-answers");
+    if(accepted)accepted.value=(entry.accepted_answers||[]).join("; ");
+    const options=wrap.querySelector(".mcq-options");
+    if(options)options.value=(entry.options||[]).join("\n");
+    const marks=wrap.querySelector(".label-marks");
+    if(marks)marks.value=entry.marks||1;
    });
   }
-  editingAssetId=item.id;editingOldPath=item.image_path;editingOriginalStatus=item.status||"draft";
-  $("saveDraft").textContent="Save changes as draft";$("publishAsset").textContent=item.status==="published"?"Save & republish":"Save & publish";
-  $("editorPanel").scrollIntoView({behavior:"smooth",block:"start"});
-  status("saveStatus","Editing "+(item.title||"spotter")+". You can replace the image by cropping a new region, adjust the answers and change the time limit.","ok");
- }catch(e){status("saveStatus","Could not open spotter for editing: "+(e&&e.message||String(e)),"error");}
+  $("bulkAnswers").value="";
+  $("bulkStatus").textContent="Nothing pasted yet.";
+  editingAssetId=item.id;
+  editingOldPath=item.image_path;
+  editingOriginalStatus=item.status||"draft";
+  $("saveDraft").textContent="Save changes as draft";
+  $("publishAsset").textContent=item.status==="published"?"Save & republish":"Save & publish";
+  status("saveStatus","Editing "+(item.title||"spotter")+". The saved image and answer key have been loaded. You can change the details and save your updates.","ok");
+ }catch(e){
+  console.error("Could not open spotter for editing:",e);
+  status("saveStatus","Could not open spotter for editing: "+(e&&e.message||String(e)),"error");
+ }finally{
+  editButtons.forEach(b=>b.disabled=false);
+ }
 }
 async function deleteAsset(item){
  if(!confirm("Delete “"+(item.title||"this spotter")+"”? This permanently removes it from student access AND deletes all attempt history for this spotter. This cannot be undone."))return;
