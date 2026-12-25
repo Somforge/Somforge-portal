@@ -93,7 +93,42 @@ async function boot(){
 }
 async function loadSources(){const sel=$("sourceSelect");sel.innerHTML='<option value="">Select a PDF from the learning library</option>';const {data,error}=await db.from("learning_materials").select("id,title,year_level,term,material_type,file_url,created_at").eq("material_type","pdf").order("created_at",{ascending:false}).limit(300);if(error){status("sourceStatus","Could not load PDFs: "+error.message,"error");return;}for(const x of data||[]){const o=document.createElement("option");o.value=x.id;o.textContent=x.title+" · "+x.year_level+" · Semester "+x.term;o.dataset.path=x.file_url;sel.appendChild(o);}status("sourceStatus",(data||[]).length+" PDFs available in the SomForge library.");}
 async function openLibraryPdf(){const id=$("sourceSelect").value;if(!id){status("sourceStatus","Select a PDF first.","error");return;}const opt=$("sourceSelect").selectedOptions[0],path=opt.dataset.path;status("sourceStatus","Preparing a secure temporary link…");const {data,error}=await db.storage.from(bucket).createSignedUrl(path,900);if(error){status("sourceStatus","Could not open PDF: "+error.message,"error");return;}sourceId=id;sourceTitle=opt.textContent;await openPdf(data.signedUrl);}
-async function openPdf(input){try{if(!window.pdfjsLib)throw new Error("The PDF.js library did not load. Reload the page or try Chrome.");status("sourceStatus","Loading PDF in this browser…");const task=pdfjsLib.getDocument(input);pdfDoc=await task.promise;currentPage=1;selection=null;renderThumbnails();await renderPage(1);status("sourceStatus","PDF opened. "+pdfDoc.numPages+" pages ready for local processing.","ok");}catch(e){status("sourceStatus","PDF could not be opened: "+e.message,"error");}}
+async function openPdf(input){
+ let task=null,timeoutId=null;
+ try{
+  status("sourceStatus","Loading the PDF reader…");
+  await withTimeout(window.__spotterPdfReady,20000,"PDF.js library loading");
+  if(!window.pdfjsLib||!window.pdfjsLib.getDocument)throw new Error("PDF.js loaded, but its PDF reader is unavailable. Reload the page.");
+  if(pdfjsLib.GlobalWorkerOptions)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  status("sourceStatus","Connecting to the PDF…");
+  task=pdfjsLib.getDocument(input);
+  task.onProgress=function(progress){
+   if(progress&&progress.total>0){
+    const percent=Math.min(100,Math.round(progress.loaded/progress.total*100));
+    status("sourceStatus","Downloading PDF… "+percent+"%");
+   }else if(progress&&progress.loaded){
+    status("sourceStatus","Downloading PDF… "+Math.round(progress.loaded/1024)+" KB received");
+   }
+  };
+  const docPromise=task.promise;
+  const timeoutPromise=new Promise((_,reject)=>{
+   timeoutId=setTimeout(()=>reject(new Error("PDF loading timed out after 45 seconds. Check your connection, then try again. If this is a library PDF, its storage link or access settings may need checking.")),45000);
+  });
+  const loaded=await Promise.race([docPromise,timeoutPromise]);
+  clearTimeout(timeoutId);timeoutId=null;
+  pdfDoc=loaded;currentPage=1;selection=null;
+  status("sourceStatus","PDF downloaded. Preparing page previews…");
+  renderThumbnails();
+  await renderPage(1);
+  status("sourceStatus","PDF opened. "+pdfDoc.numPages+" pages ready for local processing.","ok");
+ }catch(e){
+  if(timeoutId)clearTimeout(timeoutId);
+  if(task){try{await task.destroy();}catch(ignore){}}
+  pdfDoc=null;
+  console.error("Spotter PDF loading failed:",e);
+  status("sourceStatus","PDF could not be opened: "+(e&&e.message||String(e)),"error");
+ }
+}
 function renderThumbnails(){const root=$("pages");root.innerHTML="";$("pageCount").textContent=pdfDoc.numPages+" PAGES";for(let n=1;n<=pdfDoc.numPages;n++){const b=document.createElement("button");b.className="page-thumb"+(n===currentPage?" active":"");b.innerHTML='<canvas></canvas><span>Page '+n+'</span>';b.addEventListener("click",()=>{currentPage=n;selection=null;document.querySelectorAll(".page-thumb").forEach(x=>x.classList.remove("active"));b.classList.add("active");renderPage(n);});root.appendChild(b);pdfDoc.getPage(n).then(p=>{const v=p.getViewport({scale:.23}),c=b.querySelector("canvas"),ctx=c.getContext("2d");c.width=v.width;c.height=v.height;p.render({canvasContext:ctx,viewport:v});});}}
 async function renderPage(n){if(!pdfDoc)return;if(renderTask){try{renderTask.cancel();}catch(e){}}const page=await pdfDoc.getPage(n),viewport=page.getViewport({scale});const viewer=$("viewer");viewer.innerHTML='<div class="page-stage"><canvas id="mainCanvas"></canvas><div class="selection" id="selectionBox"></div></div>';const canvas=$("mainCanvas");canvas.width=viewport.width;canvas.height=viewport.height;const ctx=canvas.getContext("2d");renderTask=page.render({canvasContext:ctx,viewport});try{await renderTask.promise;}catch(e){if(e.name!=="RenderingCancelledException")throw e;}bindSelection(canvas);}
 function bindSelection(canvas){const box=$("selectionBox");function point(e){const r=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(canvas.width,(e.clientX-r.left)*canvas.width/r.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-r.top)*canvas.height/r.height))};}canvas.onpointerdown=e=>{dragStart=point(e);selection=null;box.style.display="block";box.style.left=(dragStart.x/canvas.width*100)+"%";box.style.top=(dragStart.y/canvas.height*100)+"%";box.style.width="0";box.style.height="0";canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!dragStart)return;const p=point(e),x=Math.min(p.x,dragStart.x),y=Math.min(p.y,dragStart.y),w=Math.abs(p.x-dragStart.x),h=Math.abs(p.y-dragStart.y);box.style.left=x/canvas.width*100+"%";box.style.top=y/canvas.height*100+"%";box.style.width=w/canvas.width*100+"%";box.style.height=h/canvas.height*100+"%";};canvas.onpointerup=e=>{if(!dragStart)return;const p=point(e),x=Math.min(p.x,dragStart.x),y=Math.min(p.y,dragStart.y),w=Math.abs(p.x-dragStart.x),h=Math.abs(p.y-dragStart.y);dragStart=null;if(w<20||h<20){box.style.display="none";selection=null;status("cropStatus","Selection too small. Drag around a larger region.");return;}selection={x,y,w,h};$("makeCrop").disabled=false;status("cropStatus","Region selected: "+Math.round(w)+" × "+Math.round(h)+" pixels.","ok");};}
