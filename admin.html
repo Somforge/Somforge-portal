@@ -1860,7 +1860,7 @@ function renderLearningMaterials() {
 }
 
 
-function createUploadProgress(statusElement, batchProgress = null) {
+function createUploadProgress(statusElement, batchProgress = null, progressKey = null) {
     let panel = statusElement.parentElement.querySelector(".upload-progress");
     if (!panel) {
         panel = document.createElement("div");
@@ -1870,99 +1870,66 @@ function createUploadProgress(statusElement, batchProgress = null) {
         panel.innerHTML = '<div class="upload-progress-top"><span class="upload-progress-label">Uploading file</span><span class="upload-progress-percent">0%</span></div><div class="upload-progress-track" role="progressbar" aria-label="File upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="upload-progress-fill"></div></div><span class="upload-progress-detail">0 MB of 0 MB uploaded</span>';
         statusElement.insertAdjacentElement("afterend", panel);
     }
-    const percent = panel.querySelector(".upload-progress-percent");
-    const label = panel.querySelector(".upload-progress-label");
-    const track = panel.querySelector(".upload-progress-track");
-    const fill = panel.querySelector(".upload-progress-fill");
-    const detail = panel.querySelector(".upload-progress-detail");
-    const mb = bytes => (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    const percent=panel.querySelector(".upload-progress-percent"),label=panel.querySelector(".upload-progress-label");
+    const track=panel.querySelector(".upload-progress-track"),fill=panel.querySelector(".upload-progress-fill"),detail=panel.querySelector(".upload-progress-detail");
+    const mb=bytes=>(bytes/(1024*1024)).toFixed(2)+" MB";
+    const renderBatch=()=>{
+        const active=Object.values(batchProgress.activeBytes).reduce((sum,n)=>sum+n,0);
+        const transferred=Math.min(batchProgress.totalBytes,batchProgress.completedBytes+active);
+        const value=batchProgress.totalBytes?Math.min(100,Math.round(transferred/batchProgress.totalBytes*100)):100;
+        panel.classList.add("active");panel.classList.toggle("complete",value===100);
+        label.textContent="Uploading selected files";percent.textContent=value+"%";fill.style.width=value+"%";
+        track.setAttribute("aria-valuenow",String(value));
+        detail.textContent=mb(transferred)+" of "+mb(batchProgress.totalBytes)+" uploaded across "+batchProgress.fileCount+" files";
+        if(value===100)track.setAttribute("aria-valuetext","Batch upload complete");
+    };
     return {
-        update(loaded, total) {
-            const safeLoaded = Math.max(0, Math.min(loaded || 0, total || 0));
-            const batch = batchProgress;
-            const transferred = batch
-                ? Math.min(batch.totalBytes, batch.completedBytes + safeLoaded)
-                : safeLoaded;
-            const denominator = batch ? batch.totalBytes : (total || 0);
-            const value = denominator > 0 ? Math.min(100, Math.round((transferred / denominator) * 100)) : 0;
-            panel.classList.add("active");
-            panel.classList.remove("complete");
-            label.textContent = batch
-                ? "Uploading file " + batch.fileIndex + " of " + batch.fileCount
-                : "Uploading file";
-            percent.textContent = value + "%";
-            fill.style.width = value + "%";
-            track.setAttribute("aria-valuenow", String(value));
-            detail.textContent = batch
-                ? mb(transferred) + " of " + mb(denominator) + " uploaded across " + batch.fileCount + " files"
-                : mb(safeLoaded) + " of " + mb(total || 0) + " uploaded";
+        update(loaded,total){
+            if(batchProgress&&progressKey!==null){batchProgress.activeBytes[progressKey]=Math.max(0,Math.min(loaded||0,total||0));renderBatch();return;}
+            const value=total?Math.min(100,Math.round(loaded/total*100)):0;
+            panel.classList.add("active");label.textContent="Uploading file";percent.textContent=value+"%";fill.style.width=value+"%";
+            track.setAttribute("aria-valuenow",String(value));detail.textContent=mb(loaded||0)+" of "+mb(total||0)+" uploaded";
         },
-        complete() {
-            panel.classList.add("active");
-            if (batchProgress) {
-                const transferred = Math.min(batchProgress.totalBytes, batchProgress.completedBytes + batchProgress.currentFile.size);
-                const value = batchProgress.totalBytes > 0
-                    ? Math.min(100, Math.round((transferred / batchProgress.totalBytes) * 100))
-                    : 100;
-                label.textContent = "Uploaded file " + batchProgress.fileIndex + " of " + batchProgress.fileCount;
-                percent.textContent = value + "%";
-                fill.style.width = value + "%";
-                track.setAttribute("aria-valuenow", String(value));
-                detail.textContent = mb(transferred) + " of " + mb(batchProgress.totalBytes) + " transferred across the batch";
-                if (batchProgress.fileIndex === batchProgress.fileCount && value === 100) {
-                    panel.classList.add("complete");
-                    track.setAttribute("aria-valuetext", "Batch upload complete");
-                }
-            } else {
-                panel.classList.add("complete");
-                label.textContent = "Upload complete";
-                percent.textContent = "100%";
-                fill.style.width = "100%";
-                track.setAttribute("aria-valuenow", "100");
-                track.setAttribute("aria-valuetext", "Upload complete");
-                detail.textContent = "File uploaded successfully.";
-            }
+        complete(){
+            if(batchProgress){renderBatch();return;}
+            panel.classList.add("active","complete");label.textContent="Upload complete";percent.textContent="100%";fill.style.width="100%";
+            track.setAttribute("aria-valuenow","100");track.setAttribute("aria-valuetext","Upload complete");detail.textContent="File uploaded successfully.";
         },
-        hide() { panel.classList.remove("active"); }
+        hide(){panel.classList.remove("active");}
     };
 }
 
-async function uploadFileWithProgress(file, path, statusElement, contentType, batchProgress = null) {
-    if (batchProgress) batchProgress.currentFile = file;
-    const progress = createUploadProgress(statusElement, batchProgress);
-    const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
-    if (sessionError) throw sessionError;
-    if (!session?.access_token) throw new Error("Your session has expired. Please sign in again.");
-
-    const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-    const endpoint = SUPABASE_URL + "/storage/v1/object/" + encodeURIComponent(STORAGE_BUCKET) + "/" + encodedPath;
-    return await new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", endpoint, true);
-        xhr.setRequestHeader("apikey", SUPABASE_PUBLISHABLE_KEY);
-        xhr.setRequestHeader("Authorization", "Bearer " + session.access_token);
-        xhr.setRequestHeader("cache-control", "3600");
-        xhr.setRequestHeader("x-upsert", "false");
-        xhr.setRequestHeader("Content-Type", contentType || file.type || "application/octet-stream");
-        xhr.upload.addEventListener("progress", event => {
-            if (event.lengthComputable) progress.update(event.loaded, event.total);
-        });
-        xhr.addEventListener("load", () => {
-            if (xhr.status >= 200 && xhr.status < 300) {
-                progress.update(file.size, file.size);
-                progress.complete();
-                resolve({ path });
-                return;
+async function uploadFileWithProgress(file,path,statusElement,contentType,batchProgress=null,progressKey=null){
+    const progress=createUploadProgress(statusElement,batchProgress,progressKey);
+    const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!session?.access_token)throw new Error("Your session has expired. Please sign in again.");
+    const encodedPath=path.split("/").map(encodeURIComponent).join("/");
+    const endpoint=SUPABASE_URL+"/storage/v1/object/"+encodeURIComponent(STORAGE_BUCKET)+"/"+encodedPath;
+    return await new Promise((resolve,reject)=>{
+        const xhr=new XMLHttpRequest();
+        xhr.open("POST",endpoint,true);
+        xhr.setRequestHeader("apikey",SUPABASE_PUBLISHABLE_KEY);
+        xhr.setRequestHeader("Authorization","Bearer "+session.access_token);
+        xhr.setRequestHeader("cache-control","3600");
+        xhr.setRequestHeader("x-upsert","false");
+        xhr.setRequestHeader("Content-Type",contentType||file.type||"application/octet-stream");
+        xhr.upload.addEventListener("progress",event=>{if(event.lengthComputable)progress.update(event.loaded,event.total);});
+        xhr.addEventListener("load",()=>{
+            if(xhr.status>=200&&xhr.status<300){
+                if(batchProgress&&progressKey!==null){
+                    batchProgress.completedBytes=Math.min(batchProgress.totalBytes,batchProgress.completedBytes+file.size);
+                    delete batchProgress.activeBytes[progressKey];
+                }
+                progress.complete();resolve({path});return;
             }
-            let message = "Storage returned HTTP " + xhr.status;
-            try {
-                const body = JSON.parse(xhr.responseText);
-                message = body.message || body.error || body.error_description || message;
-            } catch (_) {}
+            let message="Storage returned HTTP "+xhr.status;
+            try{const body=JSON.parse(xhr.responseText);message=body.message||body.error||body.error_description||message;}catch(_){}
+            if(batchProgress&&progressKey!==null)delete batchProgress.activeBytes[progressKey];
             reject(new Error(message));
         });
-        xhr.addEventListener("error", () => reject(new Error("Network error while uploading the file. Check your connection and try again.")));
-        xhr.addEventListener("abort", () => reject(new Error("Upload was cancelled.")));
+        xhr.addEventListener("error",()=>{if(batchProgress&&progressKey!==null)delete batchProgress.activeBytes[progressKey];reject(new Error("Network error while uploading the file. Check your connection and try again."));});
+        xhr.addEventListener("abort",()=>{if(batchProgress&&progressKey!==null)delete batchProgress.activeBytes[progressKey];reject(new Error("Upload was cancelled."));});
         xhr.send(file);
     });
 }
@@ -2030,26 +1997,10 @@ async function getMaterialType(file) {
     return null;
 }
 
-async function fingerprintExistingMaterials(status) {
-    const pending = learningMaterials.filter(row => !row.content_sha256 && row.file_url && !/^https?:\/\//i.test(row.file_url));
-    for (let i = 0; i < pending.length; i++) {
-        const row = pending[i];
-        try {
-            if (status) status.textContent = "Checking existing library files for duplicate content (" + (i + 1) + " of " + pending.length + ")…";
-            const signed = await supabaseClient.storage.from(STORAGE_BUCKET).createSignedUrl(row.file_url, 600);
-            if (signed.error) continue;
-            const response = await fetch(signed.data.signedUrl);
-            if (!response.ok) continue;
-            const bytes = await response.arrayBuffer();
-            const digest = await window.crypto.subtle.digest("SHA-256", bytes);
-            const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
-            const saved = await supabaseClient.from("learning_materials").update({content_sha256:hash}).eq("id",row.id).is("content_sha256",null);
-            if (!saved.error) row.content_sha256 = hash;
-        } catch (error) {
-            console.warn("Could not fingerprint existing material:", row.title, error);
-        }
-    }
-}
+// Do not download legacy library files during every upload. New uploads are
+// fingerprinted locally and compared with hashes already stored in the library.
+async function fingerprintExistingMaterials() { return; }
+
 async function publishLearningMaterial(event) {
     event.preventDefault();
     const titleOverride = document.getElementById("materialTitle").value.trim();
@@ -2107,8 +2058,7 @@ async function publishLearningMaterial(event) {
         prepared.push({ file, materialType, details, resourceTitle, contentHash });
     }
 
-    // Fingerprint older library entries once so new uploads can be checked against the existing archive.
-    await fingerprintExistingMaterials(status);
+    // Compare against stored fingerprints only; never download the historical library here.
     // SHA-256 compares file contents, so renamed copies are also detected.
     const batchHashes = new Set();
     for (const item of prepared) {
@@ -2133,42 +2083,36 @@ async function publishLearningMaterial(event) {
     let succeeded = 0;
     const failures = [];
     const failedFiles = [];
-    const batchProgress = {
-        totalBytes: prepared.reduce((sum, item) => sum + item.file.size, 0),
-        completedBytes: 0,
-        fileCount: prepared.length,
-        fileIndex: 0,
-        currentFile: null
-    };
-    try {
-        for (let i = 0; i < prepared.length; i++) {
-            batchProgress.fileIndex = i + 1;
-            const item = prepared[i];
-            const path = year + "/" + courseId + "/semester-" + term + "/" + category + "/" + Date.now() + "-" + (i + 1) + "-" + item.details.filename;
-            status.textContent = "Uploading " + (i + 1) + " of " + prepared.length + ": " + item.resourceTitle;
-            let uploadData;
-            try {
-                uploadData = await uploadFileWithProgress(item.file, path, status, item.details.contentType, batchProgress);
-                status.textContent = "Saving " + (i + 1) + " of " + prepared.length + ": " + item.resourceTitle;
-                const { error: insertError } = await supabaseClient.from("learning_materials").insert({
-                    title: item.resourceTitle, description: description || null, subject_id: course.subject_id || null,
-                    material_type: item.materialType, file_url: uploadData.path, year_level: year,
-                    course_id: courseId, term, content_category: category, content_sha256: item.contentHash
-                });
-                if (insertError) {
-                    await supabaseClient.storage.from(STORAGE_BUCKET).remove([uploadData.path]);
-                    throw insertError;
+    const batchProgress={totalBytes:prepared.reduce((sum,item)=>sum+item.file.size,0),completedBytes:0,fileCount:prepared.length,activeBytes:{}};
+    try{
+        // Three concurrent uploads reduce total batch time while keeping the
+        // number of simultaneous storage requests modest for mobile connections.
+        let nextIndex=0;
+        const worker=async()=>{
+            while(nextIndex<prepared.length){
+                const i=nextIndex++,item=prepared[i];
+                const path=year+"/"+courseId+"/semester-"+term+"/"+category+"/"+Date.now()+"-"+(i+1)+"-"+item.details.filename;
+                status.textContent="Uploading "+(i+1)+" of "+prepared.length+": "+item.resourceTitle;
+                let uploadData=null;
+                try{
+                    uploadData=await uploadFileWithProgress(item.file,path,status,item.details.contentType,batchProgress,i);
+                    status.textContent="Saving "+(i+1)+" of "+prepared.length+": "+item.resourceTitle;
+                    const {error:insertError}=await supabaseClient.from("learning_materials").insert({
+                        title:item.resourceTitle,description:description||null,subject_id:course.subject_id||null,
+                        material_type:item.materialType,file_url:uploadData.path,year_level:year,
+                        course_id:courseId,term,content_category:category,content_sha256:item.contentHash
+                    });
+                    if(insertError)throw insertError;
+                    succeeded++;
+                }catch(fileError){
+                    if(uploadData?.path)await supabaseClient.storage.from(STORAGE_BUCKET).remove([uploadData.path]);
+                    failures.push(item.file.name+": "+(fileError.message||"Upload failed"));
+                    failedFiles.push(item.file);
                 }
-                succeeded++;
-                batchProgress.completedBytes = Math.min(batchProgress.totalBytes, batchProgress.completedBytes + item.file.size);
-            } catch (fileError) {
-                failures.push(item.file.name + ": " + (fileError.message || "Upload failed"));
-                failedFiles.push(item.file);
             }
-        }
-    } finally {
-        button.disabled = false;
-    }
+        };
+        await Promise.all(Array.from({length:Math.min(3,prepared.length)},()=>worker()));
+    }finally{button.disabled=false;}
 
     if (failures.length) {
         // Keep only failed files selected so the administrator can retry without duplicating successes.
