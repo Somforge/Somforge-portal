@@ -1080,6 +1080,12 @@ body{font-size:15px}
 .banner-label,.term-meta,.category-meta,.material-meta{font-size:13px!important;line-height:1.5}
 .term-card p,.category-info p,.material-details p,.page-description{font-size:15px;line-height:1.65}
 button,.btn{font-size:14px;min-height:44px}
+
+/* Keep guidance links compact and prevent long URLs from overflowing cards */
+.guidance-document,.guidance-section,.guidance-section p,.guidance-section li{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal}
+.guidance-resource-link{display:inline-flex;align-items:center;max-width:100%;margin:4px 4px 2px 0;padding:5px 10px;border:1px solid #d6e4e8;border-radius:999px;background:#f0f7f8;color:#12616a;font-size:12px;font-weight:700;line-height:1.35;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
+.guidance-resource-link:after{content:" ↗";margin-left:4px}
+.guidance-resource-link:focus-visible{outline:2px solid #168c91;outline-offset:2px}
 </style>
 </head>
 
@@ -3055,8 +3061,3 @@ loadCourseNavigation();
 </script>
 </body>
 </html>
-/* Keep guidance links compact and prevent long URLs from overflowing cards */
-.guidance-document,.guidance-section,.guidance-section p,.guidance-section li{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal}
-.guidance-resource-link{display:inline-flex;align-items:center;max-width:100%;margin:4px 4px 2px 0;padding:5px 10px;border:1px solid #d6e4e8;border-radius:999px;background:#f0f7f8;color:#12616a;font-size:12px;font-weight:700;line-height:1.35;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
-.guidance-resource-link:after{content:" ↗";margin-left:4px}
-.guidance-resource-link:focus-visible{outline:2px solid #168c91;outline-offset:2px}
