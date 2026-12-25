@@ -65,7 +65,7 @@ async function saveAsset(publish){
  button.disabled=true;button.textContent=publish?"Publishing…":"Saving…";
  try{
   const title=$("spotterTitle").value.trim(),promptText=$("spotterPrompt").value.trim(),manual=$("answerMode").value==="manual_markers";
-  const answerKey=manual?markers.map((m,i)=>({number:i+1,type:"written",answer:m.label,accepted_answers:[],options:[],marks:1})):Array.from($("answerRows").querySelectorAll(".answer-config")).map((w,i)=>({number:i+1,type:w.querySelector(".answer-type").value,answer:w.querySelector(".correct-answer").value.trim(),accepted_answers:w.querySelector(".accepted-answers").value.split(";").map(x=>x.trim()).filter(Boolean),options:w.querySelector(".mcq-options").value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean),marks:Math.max(.5,Number(w.querySelector(".label-marks").value)||1)}));
+  const answerKey=manual?markers.map((m,i)=>({number:i+1,type:"written",answer:m.label,accepted_answers:[],options:[],marks:1})):Array.from($("answerRows").querySelectorAll(".answer-config")).map((w,i)=>({number:i+1,type:w.querySelector(".answer-type").value,answer:w.querySelector(".correct-answer").value.trim(),accepted_answers:w.querySelector(".accepted-answers").value.split(";").map(x=>x.trim()).filter(Boolean),options:w.querySelector(".mcq-options").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),marks:Math.max(.5,Number(w.querySelector(".label-marks").value)||1)}));
   const timeLimit=Math.max(5,Math.min(3600,Number($("timeLimit").value)||60));
   if(!cropBlob)throw new Error("Extract an image first.");
   if(!title||!promptText||!answerKey.length||answerKey.some(x=>!x.answer||(x.type==="mcq"&&(x.options.length<2||!x.options.some(o=>o.toLowerCase()===x.answer.toLowerCase())))))throw new Error(manual?"Add at least one labelled pin and complete the question.":"Complete every correct answer. For multiple choice, enter at least two options on separate lines and make sure one matches the correct answer.");
@@ -76,7 +76,7 @@ async function saveAsset(publish){
   status("saveStatus","Uploading the image to SomForge storage…");
   const {error:upErr}=await db.storage.from(bucket).upload(path,cropBlob,{contentType:"image/jpeg",upsert:false});
   if(upErr)throw new Error("Image upload failed: "+upErr.message);
-  const answer=answerKey.map(x=>x.number+". "+x.answer).join("\\n");
+  const answer=answerKey.map(x=>x.number+". "+x.answer).join("\n");
   const row={title,prompt:promptText,answer,explanation:$("spotterExplanation").value.trim()||null,source_material_id:sourceId,source_title:sourceTitle||"Local PDF",source_page:currentPage,image_path:path,image_width:$("cropImage").naturalWidth,image_height:$("cropImage").naturalHeight,markers:manual?markers:[],answer_key:answerKey,time_limit_seconds:timeLimit,answer_mode:manual?"manual_markers":"numbered_image",status:publish?"published":"draft",created_by:user.id};
   status("saveStatus","Saving the spotter and answer key…");
   const {data,error}=await db.from("anatomy_spotter_assets").insert(row).select("id").single();
