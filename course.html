@@ -2438,7 +2438,19 @@ async function renderMaterials(category, panel) {
     // SomForge Notes are grouped by topic and ordered by their numbered parts,
     // independently of upload date. Other categories retain newest-first order.
     if (category === "course_guidance") {
-        const guidanceOrder = [
+        const anatomyGuidanceOrder = [
+            "Anatomy Books and Atlases",
+            "Learn Anatomy Visually: Images and 3D Apps",
+            "Use Anatomy Videos Properly",
+            "A Reliable Method for Studying Each Region",
+            "Histology: Learn to Recognise Slides",
+            "Mnemonics That Help You Remember",
+            "Make the Most of SomForge Quizzes and Spotters",
+            "Revision: Small, Frequent and Cumulative",
+            "Connect Anatomy to Clinical Practice and Imaging",
+            "A Final Word: Consistency Beats Cramming"
+        ];
+        const biochemistryGuidanceOrder = [
             "Recommended Biochemistry Books",
             "What to Focus on in Biochemistry",
             "How to Approach Biochemical Pathways",
@@ -2449,6 +2461,7 @@ async function renderMaterials(category, panel) {
             "Set Daily Targets and Stay Flexible",
             "A Final Word"
         ];
+        const guidanceOrder = isAnatomyCourse() ? anatomyGuidanceOrder : biochemistryGuidanceOrder;
         materials.sort((a, b) => guidanceOrder.indexOf(a.title) - guidanceOrder.indexOf(b.title));
     }
 
@@ -2610,7 +2623,17 @@ async function renderMaterials(category, panel) {
                             "Use SomForge Notes as a Study Support": "📘",
                             "Use Videos to Clarify Specific Concepts": "🎥",
                             "Practise Questions and Review Your Mistakes": "✍️",
-                            "Build Examination Timing into Your Preparation": "⏱️"
+                            "Build Examination Timing into Your Preparation": "⏱️",
+                            "Anatomy Books and Atlases": "📚",
+                            "Learn Anatomy Visually: Images and 3D Apps": "🧍",
+                            "Use Anatomy Videos Properly": "🎥",
+                            "A Reliable Method for Studying Each Region": "🧭",
+                            "Histology: Learn to Recognise Slides": "🔬",
+                            "Mnemonics That Help You Remember": "💡",
+                            "Make the Most of SomForge Quizzes and Spotters": "🎯",
+                            "Revision: Small, Frequent and Cumulative": "🔁",
+                            "Connect Anatomy to Clinical Practice and Imaging": "🩻",
+                            "A Final Word: Consistency Beats Cramming": "📘"
                         };
                         const visual = document.createElement("div");
                         visual.className = "guidance-visual";
