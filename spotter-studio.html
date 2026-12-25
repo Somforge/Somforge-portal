@@ -32,7 +32,7 @@ window.__spotterPdfReady=window.__spotterLoadScript(["https://cdnjs.cloudflare.c
 <div class="field"><label>Anatomy course</label><select id="spotterCourse"><option value="">Loading Anatomy courses…</option></select></div>
 <div class="field"><label>Spotter title</label><input id="spotterTitle" placeholder="e.g. Pelvis – identify the numbered structures"></div>
 <div class="field"><label>Student instruction</label><textarea id="spotterPrompt" placeholder="Identify the structures labelled 1–12."></textarea></div>
-<div class="field"><label>Time allowed for this spot (seconds)</label><input id="timeLimit" type="number" min="5" max="3600" value="60"></div>
+<div class="field"><label>Time allowed</label><div class="row" style="gap:10px;align-items:center"><div style="flex:1;min-width:100px"><label for="timeLimitMinutes">Minutes</label><input id="timeLimitMinutes" type="number" min="0" max="60" value="1"></div><div style="flex:1;min-width:100px"><label for="timeLimitSeconds">Seconds</label><input id="timeLimitSeconds" type="number" min="0" max="59" value="0"></div></div><small class="hint">Set the duration in minutes and seconds (maximum 60 minutes).</small></div>
 <div class="field"><label>General explanation (optional)</label><textarea id="spotterExplanation" placeholder="Add a brief explanation or learning point shown after marking."></textarea></div>
 <div class="row"><button class="btn" id="saveDraft">Save as draft</button><button class="btn gold" id="publishAsset">Publish spotter</button></div><div id="saveStatus" class="status">Extract an image, enter the answer key and save.</div></section>
 </section></div></div></main>
@@ -181,7 +181,7 @@ async function saveAsset(publish){
  try{
   const title=$("spotterTitle").value.trim(),promptText=$("spotterPrompt").value.trim(),selectedCourse=$("spotterCourse").selectedOptions[0],manual=$("answerMode").value==="manual_markers";
   const answerKey=manual?markers.map((m,i)=>({number:i+1,type:"written",answer:m.label,accepted_answers:[],options:[],marks:1})):Array.from($("answerRows").querySelectorAll(".answer-config")).map((w,i)=>{const type=w.querySelector(".answer-type").value;const accepted=w.querySelector(".accepted-answers");const options=w.querySelector(".mcq-options");const marks=w.querySelector(".label-marks");return {number:i+1,type,answer:w.querySelector(".correct-answer").value.trim(),accepted_answers:type==="written"&&accepted?accepted.value.split(";").map(x=>x.trim()).filter(Boolean):[],options:type==="mcq"&&options?options.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean):[],marks:Math.max(.5,Number(marks&&marks.value)||1)};});
-  const timeLimit=Math.max(5,Math.min(3600,Number($("timeLimit").value)||60));
+  const timeMinutes=Math.max(0,Math.min(60,Number($("timeLimitMinutes").value)||0)),timeSeconds=Math.max(0,Math.min(59,Number($("timeLimitSeconds").value)||0));const timeLimit=Math.max(5,Math.min(3600,timeMinutes*60+timeSeconds));
   if(!selectedCourse||!selectedCourse.value)throw new Error("Select the Anatomy course this spotter belongs to.");
   if(!cropBlob)throw new Error("Extract an image first.");
   if(!title||!promptText||!answerKey.length||answerKey.some(x=>!x.answer||(x.type==="mcq"&&(x.options.length<2||!x.options.some(o=>o.toLowerCase()===x.answer.toLowerCase())))))throw new Error(manual?"Add at least one labelled pin and complete the question.":"Complete every correct answer. For multiple choice, enter at least two options on separate lines and make sure one matches the correct answer.");
@@ -226,7 +226,7 @@ async function editAsset(id){
   $("cropImage").src=cropDataUrl;$("editorPanel").classList.remove("hide");
   await new Promise(resolve=>{if($("cropImage").complete)resolve();else $("cropImage").onload=resolve;});
   $("spotterTitle").value=item.title||"";$("spotterPrompt").value=item.prompt||"";$("spotterExplanation").value=item.explanation||"";
-  $("timeLimit").value=item.time_limit_seconds||60;
+  const savedDuration=Math.max(5,Math.min(3600,Number(item.time_limit_seconds)||60));$("timeLimitMinutes").value=Math.floor(savedDuration/60);$("timeLimitSeconds").value=savedDuration%60;
   if(item.course_id){$("spotterCourse").value=item.course_id;}
   sourceId=item.source_material_id||null;sourceTitle=item.source_title||"";
   currentPage=Number(item.source_page)||1;
