@@ -1290,6 +1290,7 @@ let currentTerm = 1;
 let currentMaterials = [];
 let currentQuizzes = [];
 let currentSpotters = [];
+let currentSpotterError = "";
 let activeCategory = null;
 let studentHasActiveSubscription = false;
 
@@ -1580,12 +1581,15 @@ async function loadTermMaterials() {
         try {
             const spotterPayload = await callAnatomySpotter("list");
             currentSpotters = Array.isArray(spotterPayload.spotters) ? spotterPayload.spotters : [];
+            currentSpotterError = "";
         } catch (spotterError) {
             console.error("Anatomy spotter listing error:", spotterError);
             currentSpotters = [];
+            currentSpotterError = spotterError.message || "Could not load Anatomy Spotters. Please refresh and try again.";
         }
     } else {
         currentSpotters = [];
+        currentSpotterError = "";
     }
 
     renderCategories();
@@ -2144,22 +2148,41 @@ async function renderAnatomySpotters(panel) {
     const list = document.createElement("div");
     list.className = "material-list";
     panel.appendChild(list);
-
     if (!studentHasActiveSubscription) {
         showMessage(list, "An active SomForge subscription is required to access Anatomy Spotters.");
         return;
     }
-
+    if (currentSpotterError) {
+        showMessage(list, "We could not load the published spotters: " + currentSpotterError, true);
+        const retry = document.createElement("button");
+        retry.className = "material-button";
+        retry.textContent = "Retry";
+        retry.addEventListener("click", async () => {
+            retry.disabled = true;
+            retry.textContent = "Loading…";
+            try {
+                const payload = await callAnatomySpotter("list");
+                currentSpotters = Array.isArray(payload.spotters) ? payload.spotters : [];
+                currentSpotterError = "";
+                renderAnatomySpotters(panel);
+            } catch (error) {
+                currentSpotterError = error.message || "Unable to load spotters.";
+                renderAnatomySpotters(panel);
+            }
+        });
+        list.appendChild(retry);
+        return;
+    }
     const query = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
     const items = currentSpotters.filter(item => !query || [item.title || "", item.prompt || ""].join(" ").toLowerCase().includes(query));
     if (!items.length) {
-        showMessage(list, "No published Anatomy Spotters are available for this semester yet.");
+        showMessage(list, "No published Anatomy Spotters are available for this semester yet. When an administrator publishes a spotter assigned to this course and semester, it will appear here automatically.");
         return;
     }
-
     items.forEach(item => {
         const card = document.createElement("article");
         card.className = "material-card";
+        card.style.alignItems = "flex-start";
         const info = document.createElement("div");
         info.className = "material-details";
         const title = document.createElement("h3");
@@ -2168,119 +2191,149 @@ async function renderAnatomySpotters(panel) {
         description.textContent = item.prompt || "Identify the labelled anatomical structures.";
         const meta = document.createElement("div");
         meta.className = "material-meta";
-        meta.textContent = (item.label_count || 0) + " labels · " + (item.time_limit_seconds || 60) + " seconds";
+        meta.textContent = (item.label_count || 0) + " labels · " + (item.time_limit_seconds || 300) + " seconds for examination mode · " + (item.attempt_count || 0) + " previous attempts";
         info.append(title, description, meta);
-        const start = document.createElement("button");
-        start.type = "button";
-        start.className = "material-button";
-        start.textContent = "Attempt spotter";
-        start.addEventListener("click", () => openAnatomySpotter(panel, item));
-        card.append(info, start);
+        const actions = document.createElement("div");
+        actions.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:10px";
+        const practice = document.createElement("button");
+        practice.type = "button"; practice.className = "material-button"; practice.textContent = "Practise";
+        practice.addEventListener("click", () => openAnatomySpotter(panel, item, "practice"));
+        const exam = document.createElement("button");
+        exam.type = "button"; exam.className = "material-button"; exam.textContent = "Examination mode";
+        exam.addEventListener("click", () => openAnatomySpotter(panel, item, "exam"));
+        const history = document.createElement("button");
+        history.type = "button"; history.className = "material-button"; history.textContent = "Attempt history";
+        history.addEventListener("click", () => showAnatomySpotterHistory(panel, item));
+        actions.append(practice, exam, history);
+        info.appendChild(actions);
+        card.appendChild(info);
         list.appendChild(card);
     });
 }
 
-async function openAnatomySpotter(panel, item) {
+async function showAnatomySpotterHistory(panel, item) {
     panel.replaceChildren();
     const back = document.createElement("button");
-    back.type = "button";
-    back.className = "material-button";
-    back.textContent = "← Back to spotters";
+    back.className = "material-button"; back.textContent = "← Back to spotters";
     back.addEventListener("click", () => renderAnatomySpotters(panel));
     panel.appendChild(back);
+    const heading = document.createElement("h3");
+    heading.textContent = (item.title || "Anatomy spotter") + " · Attempt history";
+    heading.style.cssText = "margin:18px 0;color:var(--navy)";
+    panel.appendChild(heading);
+    const loading = document.createElement("p"); loading.textContent = "Loading your attempts…"; panel.appendChild(loading);
+    try {
+        const payload = await callAnatomySpotter("history", {asset_id:item.id});
+        loading.remove();
+        if (!payload.attempts?.length) {
+            const empty = document.createElement("p"); empty.textContent = "You have not attempted this spotter yet."; panel.appendChild(empty); return;
+        }
+        payload.attempts.forEach(attempt => {
+            const row = document.createElement("article"); row.className = "material-card"; row.style.display = "block";
+            const date = new Date(attempt.started_at);
+            const title = document.createElement("strong");
+            title.textContent = "Attempt " + attempt.attempt_number + " · " + (attempt.mode === "exam" ? "Examination" : "Practice");
+            const details = document.createElement("p"); details.style.marginTop = "6px";
+            details.textContent = date.toLocaleString() + " · " + (attempt.status === "in_progress" ? "In progress" : attempt.status === "expired" ? "Time expired" : "Submitted");
+            const score = document.createElement("p"); score.style.marginTop = "5px";
+            score.textContent = attempt.percentage == null ? "No result recorded" : attempt.score + " / " + attempt.total_marks + " · " + attempt.percentage + "%";
+            row.append(title, details, score); panel.appendChild(row);
+        });
+    } catch (error) {
+        loading.textContent = error.message || "Could not load attempt history.";
+    }
+}
 
+async function openAnatomySpotter(panel, item, mode = "practice") {
+    panel.replaceChildren();
+    const back = document.createElement("button");
+    back.type = "button"; back.className = "material-button"; back.textContent = "← Back to spotters";
+    back.addEventListener("click", () => renderAnatomySpotters(panel));
+    panel.appendChild(back);
     const heading = document.createElement("h3");
     heading.textContent = item.title || "Anatomy spotter";
     heading.style.cssText = "margin:18px 0 8px;color:var(--navy);font-size:21px";
     const prompt = document.createElement("p");
-    prompt.textContent = item.prompt || "Identify the labelled structures.";
+    prompt.textContent = item.prompt || "Identify the labelled anatomical structures.";
     prompt.style.cssText = "margin-bottom:16px;line-height:1.6";
     panel.append(heading, prompt);
-
+    const modeLabel = document.createElement("p");
+    modeLabel.style.cssText = "font-weight:700;margin-bottom:8px";
+    modeLabel.textContent = mode === "exam" ? "Examination mode · Timer running" : "Practice mode · No time limit";
+    const timer = document.createElement("p");
+    timer.style.cssText = "font-size:18px;font-weight:800;color:var(--navy);margin-bottom:12px";
+    timer.textContent = mode === "exam" ? "Preparing timer…" : "Take your time and practise.";
+    panel.append(modeLabel, timer);
+    let attempt;
+    try {
+        const started = await callAnatomySpotter("start", {asset_id:item.id,mode});
+        attempt = started.attempt;
+    } catch (error) {
+        showMessage(panel, error.message || "Could not start this spotter.", true);
+        return;
+    }
     const imageWrap = document.createElement("div");
     imageWrap.className = "spotter-image-stage";
     imageWrap.style.cssText = "position:relative;max-width:900px;margin:0 auto 20px;background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden";
     const image = document.createElement("img");
-    image.src = item.image_url;
-    image.alt = "Anatomy spotter image";
+    image.src = item.image_url; image.alt = "Anatomy spotter image";
     image.style.cssText = "display:block;width:100%;height:auto";
     imageWrap.appendChild(image);
     (Array.isArray(item.markers) ? item.markers : []).forEach(marker => {
-        const pin = document.createElement("span");
-        pin.className = "spotter-image-pin";
-        pin.style.left = Number(marker.x) * 100 + "%";
-        pin.style.top = Number(marker.y) * 100 + "%";
-        pin.textContent = String(marker.number);
-        imageWrap.appendChild(pin);
+        const pin = document.createElement("span"); pin.className = "spotter-image-pin";
+        pin.style.left = Number(marker.x) * 100 + "%"; pin.style.top = Number(marker.y) * 100 + "%";
+        pin.textContent = String(marker.number); imageWrap.appendChild(pin);
     });
     panel.appendChild(imageWrap);
-
-    const form = document.createElement("div");
-    form.className = "material-list";
+    const form = document.createElement("div"); form.className = "material-list";
     const inputs = [];
     (Array.isArray(item.labels) ? item.labels : []).forEach(label => {
-        const row = document.createElement("div");
-        row.className = "material-card";
-        row.style.alignItems = "flex-start";
-        const labelText = document.createElement("strong");
-        labelText.textContent = "Label " + label.number;
-        labelText.style.minWidth = "75px";
-        const control = document.createElement("div");
-        control.style.cssText = "flex:1;min-width:0";
+        const row = document.createElement("div"); row.className = "material-card"; row.style.alignItems = "flex-start";
+        const labelText = document.createElement("strong"); labelText.textContent = "Label " + label.number; labelText.style.minWidth = "75px";
+        const control = document.createElement("div"); control.style.cssText = "flex:1;min-width:0";
         if (label.type === "mcq" && Array.isArray(label.options) && label.options.length) {
-            label.options.forEach((option, index) => {
-                const choice = document.createElement("label");
-                choice.style.cssText = "display:flex;gap:9px;align-items:flex-start;padding:7px 0;font-size:14px";
-                const radio = document.createElement("input");
-                radio.type = "radio";
-                radio.name = "spotter-" + item.id + "-" + label.number;
-                radio.value = option;
-                const text = document.createElement("span");
-                text.textContent = option;
-                choice.append(radio, text);
-                control.appendChild(choice);
+            label.options.forEach(option => {
+                const choice = document.createElement("label"); choice.style.cssText = "display:flex;gap:9px;align-items:flex-start;padding:7px 0;font-size:14px";
+                const radio = document.createElement("input"); radio.type = "radio"; radio.name = "spotter-" + item.id + "-" + label.number; radio.value = option;
+                const text = document.createElement("span"); text.textContent = option; choice.append(radio,text); control.appendChild(choice);
             });
-            inputs.push({ number: label.number, read: () => control.querySelector("input:checked")?.value || "" });
+            inputs.push({number:label.number,read:()=>control.querySelector("input:checked")?.value||""});
         } else {
-            const input = document.createElement("input");
-            input.type = "text";
-            input.autocomplete = "off";
-            input.placeholder = "Enter anatomical structure";
-            input.className = "spotter-answer-input";
+            const input = document.createElement("input"); input.type = "text"; input.autocomplete = "off"; input.placeholder = "Enter anatomical structure"; input.className = "spotter-answer-input";
             input.style.cssText = "width:100%;max-width:560px;padding:12px;border:1px solid var(--border);border-radius:6px;font:inherit";
-            control.appendChild(input);
-            inputs.push({ number: label.number, read: () => input.value });
+            control.appendChild(input); inputs.push({number:label.number,read:()=>input.value});
         }
-        row.append(labelText, control);
-        form.appendChild(row);
+        row.append(labelText,control); form.appendChild(row);
     });
     panel.appendChild(form);
-
-    const submit = document.createElement("button");
-    submit.type = "button";
-    submit.className = "material-button";
-    submit.textContent = "Submit answers";
-    submit.style.marginTop = "16px";
-    const status = document.createElement("p");
-    status.className = "material-meta";
-    status.style.marginTop = "12px";
-    submit.addEventListener("click", async () => {
-        submit.disabled = true;
-        submit.textContent = "Marking…";
-        status.textContent = "Your answers are being marked securely.";
+    const submit = document.createElement("button"); submit.type = "button"; submit.className = "material-button"; submit.textContent = "Submit answers"; submit.style.marginTop = "16px";
+    const status = document.createElement("p"); status.className = "material-meta"; status.style.marginTop = "12px";
+    panel.append(submit,status);
+    let finished = false, countdown = null;
+    const finish = async (automatic = false) => {
+        if (finished) return;
+        finished = true; if (countdown) clearInterval(countdown);
+        submit.disabled = true; submit.textContent = "Marking…";
+        status.textContent = automatic ? "Time is up. Submitting your answers…" : "Your answers are being marked securely.";
         try {
-            const result = await callAnatomySpotter("submit", {
-                asset_id: item.id,
-                answers: inputs.map(input => ({ number: input.number, answer: input.read() }))
-            });
-            renderAnatomySpotterResults(panel, result, back);
+            const result = await callAnatomySpotter("submit", {asset_id:item.id,attempt_id:attempt.id,answers:inputs.map(input=>({number:input.number,answer:input.read()}))});
+            renderAnatomySpotterResults(panel,result,back);
         } catch (error) {
+            finished = false; submit.disabled = false; submit.textContent = "Submit answers";
             status.textContent = error.message || "Could not submit your answers.";
-            submit.disabled = false;
-            submit.textContent = "Submit answers";
         }
-    });
-    panel.append(submit, status);
+    };
+    submit.addEventListener("click", () => finish(false));
+    if (mode === "exam") {
+        const limit = Number(attempt.time_limit_seconds || item.time_limit_seconds || 300);
+        const updateTimer = () => {
+            const remaining = Math.max(0, limit - Math.floor((Date.now() - new Date(attempt.started_at).getTime()) / 1000));
+            const minutes = Math.floor(remaining / 60), seconds = remaining % 60;
+            timer.textContent = "Time remaining: " + minutes + ":" + String(seconds).padStart(2,"0");
+            if (remaining <= 0) finish(true);
+        };
+        updateTimer(); countdown = setInterval(updateTimer,1000);
+    }
 }
 
 function renderAnatomySpotterResults(panel, result, backButton) {
@@ -2290,7 +2343,7 @@ function renderAnatomySpotterResults(panel, result, backButton) {
     heading.style.cssText = "color:var(--navy);font-size:22px;margin:18px 0 10px";
     const score = document.createElement("p");
     score.style.cssText = "font-size:18px;font-weight:800;margin-bottom:14px";
-    score.textContent = result.score + " / " + result.total_marks + " marks · " + result.percentage + "% · " + result.correct_count + " of " + result.total_labels + " correct";
+    score.textContent = result.score + " / " + result.total_marks + " marks · " + result.percentage + "% · " + result.correct_count + " of " + result.total_labels + " correct" + (result.expired ? " · Time expired" : "");
     panel.append(heading, score);
     if (result.explanation) {
         const explanation = document.createElement("p");
