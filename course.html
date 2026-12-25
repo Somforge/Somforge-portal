@@ -2657,10 +2657,12 @@ async function renderMaterials(category, panel) {
                                     url = url.slice(0, -1);
                                 }
                                 const link = document.createElement("a");
+                                link.className = "guidance-resource-link";
                                 link.href = url;
                                 link.target = "_blank";
                                 link.rel = "noopener noreferrer";
-                                link.textContent = url;
+                                link.textContent = "Open resource";
+                                link.setAttribute("aria-label", "Open learning resource in a new tab");
                                 node.appendChild(link);
                                 if (trailing) node.appendChild(document.createTextNode(trailing));
                                 lastIndex = match.index + match[0].length;
@@ -3051,3 +3053,8 @@ loadCourseNavigation();
 </script>
 </body>
 </html>
+/* Keep guidance links compact and prevent long URLs from overflowing cards */
+.guidance-document,.guidance-section,.guidance-section p,.guidance-section li{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal}
+.guidance-resource-link{display:inline-flex;align-items:center;max-width:100%;margin:4px 4px 2px 0;padding:5px 10px;border:1px solid #d6e4e8;border-radius:999px;background:#f0f7f8;color:#12616a;font-size:12px;font-weight:700;line-height:1.35;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
+.guidance-resource-link:after{content:" ↗";margin-left:4px}
+.guidance-resource-link:focus-visible{outline:2px solid #168c91;outline-offset:2px}
