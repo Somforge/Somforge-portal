@@ -53,14 +53,6 @@ button {
     cursor: pointer;
 }
 
-.anatomy-explorer-card{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:0 0 24px;padding:22px 24px;background:linear-gradient(120deg,#102a43,#193d5c);border:1px solid #254d69;border-radius:13px;color:#fff}
-.anatomy-explorer-card[hidden]{display:none}
-.anatomy-explorer-kicker{font-size:10px;font-weight:800;letter-spacing:1.8px;color:#80ded4;margin-bottom:6px}
-.anatomy-explorer-card h2{font-family:"Manrope",sans-serif;font-size:21px;margin:0 0 5px;color:#fff}
-.anatomy-explorer-card p{font-size:13px;line-height:1.5;color:#d9e6ec;max-width:620px}
-.anatomy-explorer-link{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;border-radius:8px;background:#00b8a9;color:#082f34;font-weight:800;font-size:13px;white-space:nowrap}
-.anatomy-explorer-link:hover{background:#39d0c2}
-@media(max-width:600px){.anatomy-explorer-card{padding:18px}.anatomy-explorer-link{width:100%}}
 /* SIDEBAR */
 
 .sidebar {
@@ -1197,15 +1189,6 @@ button,.btn{font-size:14px;min-height:44px}
             </div>
         </section>
 
-        <section id="anatomyExplorerCard" class="anatomy-explorer-card" hidden>
-            <div>
-                <div class="anatomy-explorer-kicker">VISUAL LEARNING</div>
-                <h2>3D Anatomy Explorer</h2>
-                <p>Explore anatomical structures in three dimensions. Rotate, zoom and identify structures using the interactive atlas.</p>
-            </div>
-            <a href="anatomy-explorer.html" class="anatomy-explorer-link">Open 3D Anatomy Explorer ↗</a>
-        </section>
-
         <section>
             <div class="section-heading">
                 <h2>Course Semester</h2>
@@ -1309,6 +1292,14 @@ const CATEGORIES = {
         icon: "⌖",
         accent: "#9A8057",
         tint: "#F1E8D8"
+    },
+
+    anatomy_3d: {
+        title: "3D Anatomy Atlas",
+        description: "Explore a rotatable 3D human anatomy model, switch anatomical systems and inspect individual structures.",
+        icon: "◉",
+        accent: "#168C91",
+        tint: "#E3EFEC"
     },
 
     course_guidance: {
@@ -1669,9 +1660,14 @@ function renderCategories() {
     const searchQuery = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
     grid.replaceChildren();
 
-    Object.keys(CATEGORIES).filter(category => category !== "anatomy_spotter" || isAnatomyCourse()).forEach(category => {
+    Object.keys(CATEGORIES).filter(category =>
+        (category !== "anatomy_spotter" && category !== "anatomy_3d") || isAnatomyCourse()
+    ).forEach(category => {
         const details = CATEGORIES[category];
-        const materials = category === "anatomy_spotter" ? currentSpotters.filter(item => {
+        const materials = category === "anatomy_3d" ? (
+            !searchQuery || ["3d anatomy atlas", "3d anatomy", "anatomy atlas", "human anatomy"].some(term => term.includes(searchQuery) || searchQuery.includes(term))
+                ? [{ title: "3D Anatomy Atlas" }] : []
+        ) : category === "anatomy_spotter" ? currentSpotters.filter(item => {
             if (!searchQuery) return true;
             return [item.title || "", item.prompt || ""].join(" ").toLowerCase().includes(searchQuery);
         }) : category === "quiz" ? currentQuizzes.filter(quiz => {
@@ -2442,6 +2438,38 @@ async function renderMaterials(category, panel) {
     panel.appendChild(list);
 
     const query = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
+    if (category === "anatomy_3d") {
+        const intro = document.createElement("p");
+        intro.className = "material-meta";
+        intro.textContent = "Rotate the model, zoom in, select structures and use the system controls to explore bones, muscles, organs, vessels and nerves. The atlas is provided by an external open-source anatomy project.";
+        intro.style.margin = "0 0 12px";
+        panel.appendChild(intro);
+
+        const viewerFrame = document.createElement("iframe");
+        viewerFrame.src = "https://open-anatomy-atlas.vercel.app/";
+        viewerFrame.title = "Interactive 3D human anatomy atlas";
+        viewerFrame.loading = "lazy";
+        viewerFrame.allow = "fullscreen";
+        viewerFrame.referrerPolicy = "strict-origin-when-cross-origin";
+        viewerFrame.style.cssText = "display:block;width:100%;height:clamp(620px,78vh,900px);border:1px solid var(--border);border-radius:6px;background:#fff;";
+        panel.appendChild(viewerFrame);
+
+        const attribution = document.createElement("p");
+        attribution.className = "material-meta";
+        attribution.style.margin = "10px 0 0";
+        attribution.textContent = "Model: Z-Anatomy / BodyParts3D. Educational use only. Model attribution and licence details are provided by the atlas developer.";
+        panel.appendChild(attribution);
+
+        const openLink = document.createElement("a");
+        openLink.href = "https://open-anatomy-atlas.vercel.app/";
+        openLink.target = "_blank";
+        openLink.rel = "noopener noreferrer";
+        openLink.className = "material-button";
+        openLink.textContent = "Open atlas in a new tab";
+        openLink.style.marginTop = "10px";
+        panel.appendChild(openLink);
+        return;
+    }
     if (category === "anatomy_spotter") {
         await renderAnatomySpotters(panel);
         return;
@@ -2894,13 +2922,6 @@ async function loadPage() {
         }
 
         currentCourse = course;
-
-        const anatomyExplorerCard = document.getElementById("anatomyExplorerCard");
-        if (anatomyExplorerCard) {
-            anatomyExplorerCard.hidden = !["MBS 211", "MBS 212", "MBS 300"].includes(
-                String(course.course_code || "").toUpperCase()
-            );
-        }
 
         const code = course.course_code || "Not assigned";
         currentTerm = Number(course.semester);
