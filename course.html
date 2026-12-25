@@ -1293,6 +1293,7 @@ let currentSpotters = [];
 let currentSpotterError = "";
 let activeCategory = null;
 let studentHasActiveSubscription = false;
+let currentUserRole = "student";
 
 
 /* MOBILE MENU */
@@ -1577,7 +1578,7 @@ async function loadTermMaterials() {
         currentQuizzes = quizzes || [];
     }
 
-    if (isAnatomyCourse() && studentHasActiveSubscription) {
+    if (isAnatomyCourse() && (studentHasActiveSubscription || currentUserRole === "admin")) {
         try {
             const spotterPayload = await callAnatomySpotter("list");
             currentSpotters = Array.isArray(spotterPayload.spotters) ? spotterPayload.spotters : [];
@@ -2148,7 +2149,7 @@ async function renderAnatomySpotters(panel) {
     const list = document.createElement("div");
     list.className = "material-list";
     panel.appendChild(list);
-    if (!studentHasActiveSubscription) {
+    if (!studentHasActiveSubscription && currentUserRole !== "admin") {
         showMessage(list, "An active SomForge subscription is required to access Anatomy Spotters.");
         return;
     }
@@ -2745,7 +2746,7 @@ async function loadPage() {
         const { data: profile, error: profileError } =
             await supabaseClient
                 .from("profiles")
-                .select("full_name,year_level,account_status")
+                .select("full_name,year_level,account_status,role")
                 .eq("id", user.id)
                 .single();
 
@@ -2753,6 +2754,7 @@ async function loadPage() {
             throw profileError || new Error("Student profile not found.");
         }
 
+        currentUserRole = profile.role || "student";
         const name = profile.full_name || "Student";
 
         document.getElementById("studentName").textContent = name;
