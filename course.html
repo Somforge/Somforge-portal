@@ -1294,13 +1294,7 @@ const CATEGORIES = {
         tint: "#F1E8D8"
     },
 
-    anatomy_3d: {
-        title: "3D Anatomy Atlas",
-        description: "Explore a rotatable 3D human anatomy model, switch anatomical systems and inspect individual structures.",
-        icon: "◉",
-        accent: "#168C91",
-        tint: "#E3EFEC"
-    },
+
 
     course_guidance: {
         title: "Course Guidance",
@@ -1661,13 +1655,10 @@ function renderCategories() {
     grid.replaceChildren();
 
     Object.keys(CATEGORIES).filter(category =>
-        (category !== "anatomy_spotter" && category !== "anatomy_3d") || isAnatomyCourse()
+        category !== "anatomy_spotter" || isAnatomyCourse()
     ).forEach(category => {
         const details = CATEGORIES[category];
-        const materials = category === "anatomy_3d" ? (
-            !searchQuery || ["3d anatomy atlas", "3d anatomy", "anatomy atlas", "human anatomy"].some(term => term.includes(searchQuery) || searchQuery.includes(term))
-                ? [{ title: "3D Anatomy Atlas" }] : []
-        ) : category === "anatomy_spotter" ? currentSpotters.filter(item => {
+        const materials = category === "anatomy_spotter" ? currentSpotters.filter(item => {
             if (!searchQuery) return true;
             return [item.title || "", item.prompt || ""].join(" ").toLowerCase().includes(searchQuery);
         }) : category === "quiz" ? currentQuizzes.filter(quiz => {
@@ -2438,38 +2429,6 @@ async function renderMaterials(category, panel) {
     panel.appendChild(list);
 
     const query = (document.getElementById("courseMaterialSearch")?.value || "").trim().toLowerCase();
-    if (category === "anatomy_3d") {
-        const intro = document.createElement("p");
-        intro.className = "material-meta";
-        intro.textContent = "Rotate the model, zoom in, select structures and use the system controls to explore bones, muscles, organs, vessels and nerves. The atlas is provided by an external open-source anatomy project.";
-        intro.style.margin = "0 0 12px";
-        panel.appendChild(intro);
-
-        const viewerFrame = document.createElement("iframe");
-        viewerFrame.src = "https://open-anatomy-atlas.vercel.app/";
-        viewerFrame.title = "Interactive 3D human anatomy atlas";
-        viewerFrame.loading = "lazy";
-        viewerFrame.allow = "fullscreen";
-        viewerFrame.referrerPolicy = "strict-origin-when-cross-origin";
-        viewerFrame.style.cssText = "display:block;width:100%;height:clamp(620px,78vh,900px);border:1px solid var(--border);border-radius:6px;background:#fff;";
-        panel.appendChild(viewerFrame);
-
-        const attribution = document.createElement("p");
-        attribution.className = "material-meta";
-        attribution.style.margin = "10px 0 0";
-        attribution.textContent = "Model: Z-Anatomy / BodyParts3D. Educational use only. Model attribution and licence details are provided by the atlas developer.";
-        panel.appendChild(attribution);
-
-        const openLink = document.createElement("a");
-        openLink.href = "https://open-anatomy-atlas.vercel.app/";
-        openLink.target = "_blank";
-        openLink.rel = "noopener noreferrer";
-        openLink.className = "material-button";
-        openLink.textContent = "Open atlas in a new tab";
-        openLink.style.marginTop = "10px";
-        panel.appendChild(openLink);
-        return;
-    }
     if (category === "anatomy_spotter") {
         await renderAnatomySpotters(panel);
         return;
