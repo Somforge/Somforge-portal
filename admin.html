@@ -1764,14 +1764,7 @@ const categoryLabels = {
     course_guidance: "Course Guidance"
 };
 
-let duplicateStorageCleanupDone = false;
 async function loadContentData() {
-    if (!duplicateStorageCleanupDone) {
-        duplicateStorageCleanupDone = true;
-        const duplicatePath = "Year 3/77286c01-bab4-41c1-8945-9a914a0f7e3b/semester-1/past_paper/1797976082481-1-Physiology-test-1-2022---SomForge-.pdf";
-        const cleanupResult = await supabaseClient.storage.from(STORAGE_BUCKET).remove([duplicatePath]);
-        if (cleanupResult.error) console.warn("Duplicate storage cleanup could not be completed:", cleanupResult.error.message);
-    }
     const list = document.getElementById("materialsList");
     if (!list) return;
     list.innerHTML = '<p class="empty">Loading resources…</p>';
