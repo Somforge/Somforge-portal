@@ -249,12 +249,7 @@ async function loadCourseNavigation(){
   if(profileError||!profile||profile.account_status!=="approved"||!profile.year_level){
    list.innerHTML='<li><span class="course-nav-loading">Courses unavailable</span></li>';return;
   }
-  const {data:subs,error:subError}=await supabaseClient.from("subscriptions").select("status,start_date,end_date").eq("student_id",user.id).order("end_date",{ascending:false});
-  if(subError)throw subError;
-  const now=new Date();
-  const active=(subs||[]).some(s=>s.status==="active"&&s.start_date&&s.end_date&&new Date(s.start_date)<=now&&new Date(s.end_date)>now);
-  if(!active){list.innerHTML='<li><span class="course-nav-loading">Active subscription required</span></li>';return;}
-  const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level").eq("year_level",profile.year_level).order("title");
+  const {data:courses,error:courseError}=await supabaseClient.from("courses").select("id,title,year_level").eq("year_level",profile.year_level).not("semester","is",null).order("semester").order("title");
   if(courseError)throw courseError;
   list.replaceChildren();
   if(!courses||!courses.length){
